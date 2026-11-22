@@ -296,21 +296,43 @@ export function buildSanitary(plan: Plan) {
     washbasin.name = b.id;
     washbasin.position.set(b.wallX * M, 0, b.y * M);
     washbasin.rotation.y = -Math.PI / 2;
-    // A reflective-looking surface; no invented vanity cabinet or mirror lighting.
-    const mirror = new THREE.MeshStandardMaterial({ color: 0xc5d4da, metalness: 1, roughness: 0.06 });
-    box(washbasin, 0, b.mirrorBottom + b.mirrorHeight / 2, 5, b.mirrorWidth, b.mirrorHeight, 8, mirror);
-    // Specified wall light point (switch group l) above the basin; the fitting itself is not supplied,
-    // so this is a slim chrome LED bar sized to the mirror.
-    box(washbasin, 0, b.lightHeight, 22, b.lightWidth, 36, 44, chrome);
-    const diffuser = box(washbasin, 0, b.lightHeight - 19, 24, b.lightWidth - 24, 3, 32,
-      new THREE.MeshStandardMaterial({ color: 0xfff6ea, emissive: 0xffe2bd, emissiveIntensity: 1.6 }));
-    diffuser.userData.ceilingLight = true;
-    const mirrorLight = new THREE.RectAreaLight(0xffe4c4, 18, (b.lightWidth - 24) * M, 32 * M);
-    mirrorLight.position.set(0, (b.lightHeight - 21) * M, 24 * M);
-    // RectAreaLight emits along local -Z; aim it down and slightly into the room.
-    mirrorLight.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0.5).normalize());
-    mirrorLight.userData.ceilingLight = true;
-    washbasin.add(mirrorLight);
+    // Mirror cabinet: 800×600×150 mm, bottom at 1250 mm (above socket zone ~1200 mm).
+    const mcBot = 1250, mcH = 600, mcW = 800, mcD = 150, mcMid = mcBot + mcH / 2;
+    const fw = 6; // frame thickness mm
+    const mirrorGlass = new THREE.MeshStandardMaterial({ color: 0xc5cdd2, metalness: 0.95, roughness: 0.05 });
+    const cabinetBack = new THREE.MeshStandardMaterial({ color: 0xdededd, roughness: 0.5 });
+    // Cabinet body
+    box(washbasin, 0, mcMid, mcD / 2, mcW, mcH, mcD, cabinetBack);
+    // Chrome perimeter frame on front face
+    box(washbasin, 0,                mcBot + mcH - fw / 2, mcD + 3, mcW,  fw, fw, chrome); // top
+    box(washbasin, 0,                mcBot +      fw / 2,  mcD + 3, mcW,  fw, fw, chrome); // bottom
+    box(washbasin, -(mcW / 2 - fw / 2), mcMid,            mcD + 3, fw, mcH, fw, chrome);  // left
+    box(washbasin,  (mcW / 2 - fw / 2), mcMid,            mcD + 3, fw, mcH, fw, chrome);  // right
+    // Three-panel dividers
+    const pw = (mcW - 2 * fw - 6) / 3; // ≈261 mm per panel (two 3 mm dividers)
+    box(washbasin, -(pw / 2 + 1.5), mcMid, mcD + 3, 3, mcH - 2 * fw, fw, chrome);
+    box(washbasin,  (pw / 2 + 1.5), mcMid, mcD + 3, 3, mcH - 2 * fw, fw, chrome);
+    // Mirror panels (left, centre, right)
+    const iH = mcH - 2 * fw, pCx = pw + 3; // pCx: outer-panel centre x from cabinet centre
+    box(washbasin, -pCx, mcMid, mcD + 2, pw, iH, 4, mirrorGlass);
+    box(washbasin,    0, mcMid, mcD + 2, pw, iH, 4, mirrorGlass);
+    box(washbasin,  pCx, mcMid, mcD + 2, pw, iH, 4, mirrorGlass);
+    // Vertical LED strips centred in left/right panels
+    const ledH = iH - 120, ledW = 48;
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff8f4, emissiveIntensity: 2.8 });
+    box(washbasin, -pCx, mcMid, mcD + 4, ledW, ledH, 2, ledMat);
+    box(washbasin,  pCx, mcMid, mcD + 4, ledW, ledH, 2, ledMat);
+    // Touch control buttons at bottom-centre of centre panel
+    box(washbasin, -18, mcBot + 44, mcD + 4, 14, 14, 2, chrome);
+    box(washbasin,  18, mcBot + 44, mcD + 4, 14, 14, 2, chrome);
+    // RectAreaLights for LED strips — emit into the room (+Z in group local space)
+    for (const sx of [-pCx, pCx]) {
+      const ll = new THREE.RectAreaLight(0xfff8f4, 8, ledW * M, ledH * M);
+      ll.position.set(sx * M, mcMid * M, (mcD + 5) * M);
+      ll.rotation.y = Math.PI; // default emit is -Z; flip to +Z (into room)
+      ll.userData.ceilingLight = true;
+      washbasin.add(ll);
+    }
     root.add(washbasin);
     const r = sanitary.radiator, radiator = new THREE.Group();
     radiator.name = r.id;
