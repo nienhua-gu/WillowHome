@@ -1,0 +1,390 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { M, enableShadows, unitElevation } from './scene/core';
+import { buildFurniture, furnitureSegments } from './scene/furniture/index';
+import { type Daylight, campusBounds, fitSunToBox, solarPosition, sunDirection } from './scene/lighting';
+import { setNightLights } from './scene/site/facade';
+import { buildSite } from './scene/site/index';
+import { type Door, type DoorMode, buildScene, collide, collisionSegments, doorSegments, setCeilingLights } from './scene/unit';
+import { setHorizontalFov, toggleFullscreen } from './scene/view';
+import type { Plan } from './types';
+export type { Daylight } from './scene/lighting';
+export type { DoorMode } from './scene/unit';
+
+export type Player = { x: number; y: number; yaw: number; pitch?: number }; // plan mm, yaw/pitch radians
+export type FlyCamera = { x: number; y: number; z: number; yaw: number; pitch: number }; // plan mm, z is height
+export type ViewMode = 'room' | 'neighbourhood';
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; exposure: number; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void };
+
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, exposure, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const fpsRef = useRef<HTMLDivElement>(null);
+  const gtaoRef = useRef<GTAOPass | null>(null);
+  const state = useRef({ player: { ...player }, pitch: player.pitch ?? -0.45, eye: eyeHeight, fov, segs: collisionSegments(plan), onMove, doorModes, onToggleDoor, highQuality, mode,
+    fly: { ...flyCamera }, onFly });
+  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; group?: THREE.Group; furniture?: THREE.Group; doors: Door[]; sun: THREE.DirectionalLight; renderer: THREE.WebGLRenderer; unitRoot: THREE.Group; massing: THREE.Group; sky: Sky; envSky: Sky; envScene: THREE.Scene; pmrem: THREE.PMREMGenerator; roomEnv: THREE.Texture; skyEnv: THREE.WebGLRenderTarget | null } | null>(null);
+
+  state.current.eye = eyeHeight;
+  state.current.fov = fov;
+  state.current.onMove = onMove;
+  state.current.doorModes = doorModes;
+  state.current.onToggleDoor = onToggleDoor;
+  state.current.highQuality = highQuality;
+  state.current.mode = mode;
+  state.current.onFly = onFly;
+
+  useEffect(() => {
+    if (flyTo) Object.assign(state.current.fly, { x: flyTo.x, y: flyTo.y });
+  }, [flyTo?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { state.current.player = { ...player }; }, [teleportSeq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const el = host.current!;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const maxRatio = Math.min(window.devicePixelRatio, 2);
+    let ratio = maxRatio;
+    renderer.setPixelRatio(ratio);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = exposure;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // The sun never moves, so the shadow map is only redrawn when something that casts shadows changes.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    el.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xcfe3f5);
+
+    // Image-based ambient light stands in for indirect bounce light (approximate GI).
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    const sky = new Sky();
+    sky.name = 'sky';
+    sky.scale.setScalar(1000);
+    sky.material.uniforms.turbidity.value = 5;
+    sky.material.uniforms.rayleigh.value = 1.2;
+    sky.material.uniforms.mieCoefficient.value = 0.004;
+    sky.material.uniforms.mieDirectionalG.value = 0.8;
+    sky.userData.noShadow = true;
+    sky.material.userData.noShadow = true;
+    scene.add(sky);
+    // A copy of the sky in its own scene is baked into the outdoor environment map whenever the sun moves.
+    const envSky = new Sky();
+    envSky.scale.setScalar(50);
+    envSky.material.uniforms.turbidity.value = 5;
+    envSky.material.uniforms.rayleigh.value = 1.2;
+    envSky.material.uniforms.mieCoefficient.value = 0.004;
+    envSky.material.uniforms.mieDirectionalG.value = 0.8;
+    const envScene = new THREE.Scene();
+    envScene.add(envSky);
+    scene.environmentIntensity = 0.6;
+    const hemi = new THREE.HemisphereLight(0xdbeaff, 0xc9a77c, 0.35); // sky above, floor bounce below
+    hemi.name = 'hemi';
+    scene.add(hemi);
+
+    // Low afternoon sun through the facade (west, -x); shadow frustum covers the whole unit.
+    const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
+    sun.position.set(-6.5, 4.2, 9.5);
+    sun.target.position.set(3, 0, 6.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(Math.min(8192, renderer.capabilities.maxTextureSize), Math.min(8192, renderer.capabilities.maxTextureSize));
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 30 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 3;
+    scene.add(sun, sun.target);
+
+    const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
+    const unitRoot = new THREE.Group();
+    const massing = buildSite(plan);
+    enableShadows(massing);
+    scene.add(unitRoot, massing);
+    sceneRef.current = { scene, camera, doors: [], sun, renderer, unitRoot, massing, sky, envSky, envScene, pmrem, roomEnv: envTex, skyEnv: null };
+    gtaoRef.current = null;
+
+    // Contact shadows in corners and under furniture (ground-truth ambient occlusion).
+    // Half-float keeps highlights above 1.0 for the bloom pass; MSAA restores the edge antialiasing that
+    // rendering into an offscreen target would otherwise lose.
+    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    composer.addPass(new RenderPass(scene, camera));
+    const gtao = new GTAOPass(scene, camera, 1, 1);
+    gtao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1, scale: 1.2, samples: aoSamples });
+    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: aoSamples });
+    gtao.blendIntensity = 0.9;
+    composer.addPass(gtao);
+    gtaoRef.current = gtao;
+    // Soft glow around bright sources only: the sun disc, lamp shades and sunlit glass.
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.18, 0.6, 1.4));
+    composer.addPass(new OutputPass());
+    camera.rotation.order = 'YXZ';
+
+    const resize = () => {
+      const { clientWidth: w, clientHeight: h } = el;
+      renderer.setPixelRatio(ratio);
+      composer.setPixelRatio(ratio);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      camera.aspect = w / h;
+      setHorizontalFov(camera, state.current.fov);
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(el);
+    resize();
+
+    // Keys only steer while the 3D view has focus; looking is click-and-drag so the cursor stays visible.
+    const keys = new Set<string>();
+    const canvas = renderer.domElement;
+    canvas.tabIndex = 0;
+    let dragging = false, moved = 0;
+    const ray = new THREE.Raycaster();
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'KeyF') toggleFullscreen(el);
+      keys.add(e.code);
+      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => keys.delete(e.code);
+    const blur = () => keys.clear();
+    const press = (e: PointerEvent) => { canvas.focus(); dragging = true; moved = 0; canvas.setPointerCapture(e.pointerId); };
+    const release = (e: PointerEvent) => {
+      dragging = false;
+      if (moved > 4 || !sceneRef.current) return;
+      const r = canvas.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      const leaves = sceneRef.current.doors.filter(d => d.pivot.visible).map(d => d.leaf);
+      const hit = ray.intersectObjects(leaves, true)[0];
+      if (hit && hit.distance < 3) state.current.onToggleDoor(hit.object.userData.doorId);
+    };
+    const look = (e: PointerEvent) => {
+      if (!dragging) return;
+      moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+      const s = state.current;
+      if (s.mode === 'neighbourhood') {
+        s.fly.yaw += e.movementX * 0.004;
+        s.fly.pitch = Math.max(-1.5, Math.min(1.5, s.fly.pitch + e.movementY * 0.004));
+        return;
+      }
+      s.player.yaw += e.movementX * 0.004;
+      s.pitch = Math.max(-1.4, Math.min(1.4, s.pitch + e.movementY * 0.004));
+    };
+    canvas.addEventListener('keydown', down);
+    canvas.addEventListener('keyup', up);
+    canvas.addEventListener('blur', blur);
+    canvas.addEventListener('pointerdown', press);
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointermove', look);
+
+    let last = performance.now(), lastReport = 0, raf = 0;
+    // Adaptive resolution: lower the pixel ratio while frames are slow, raise it again when there is headroom.
+    let frameMs = 16, frames = 0, lastScale = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      frameMs += (now - last - frameMs) * 0.05;
+      frames++;
+      last = now;
+      if (now - lastScale > 1000) {
+        const next = frameMs > 22 ? Math.max(0.75, ratio - 0.25) : frameMs < 15 ? Math.min(maxRatio, ratio + 0.25) : ratio;
+        if (next !== ratio) { ratio = next; resize(); }
+        if (fpsRef.current) fpsRef.current.textContent = `${Math.round((frames * 1000) / (now - lastScale))} fps · ${ratio.toFixed(2)}x`;
+        frames = 0;
+        lastScale = now;
+      }
+      const s = state.current, p = s.player;
+      const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      if (s.mode === 'neighbourhood') {
+        const fl = s.fly;
+        const rise = (keys.has('KeyE') || keys.has('Space') ? 1 : 0) - (keys.has('KeyQ') || keys.has('KeyC') ? 1 : 0);
+        const v = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 25000 : 8000) * dt;
+        const sy = Math.sin(fl.yaw), cy = Math.cos(fl.yaw), cp = Math.cos(fl.pitch), sp = Math.sin(fl.pitch);
+        fl.x += (-sy * cp * fwd + cy * strafe) * v;
+        fl.y += (-cy * cp * fwd - sy * strafe) * v;
+        fl.z = Math.max(300, fl.z + (sp * fwd + rise) * v);
+      } else if (fwd || strafe) {
+        const speed = (keys.has('ShiftLeft') ? 2600 : 1300) * dt / Math.hypot(fwd, strafe);
+        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+        p.x += (-sin * fwd + cos * strafe) * speed;
+        p.y += (-cos * fwd - sin * strafe) * speed;
+        collide(p, s.segs);
+      }
+      for (const d of sceneRef.current?.doors ?? []) {
+        const mode = s.doorModes[d.id] ?? 'open';
+        d.pivot.visible = mode !== 'hidden';
+        const target = mode === 'closed' ? 0 : 1;
+        if (d.t !== target) renderer.shadowMap.needsUpdate = true;
+        d.t += Math.sign(target - d.t) * Math.min(Math.abs(target - d.t), dt * 2.5);
+        d.pivot.rotation.y = -(d.closed + d.delta * d.t);
+      }
+      if (s.mode === 'neighbourhood') {
+        camera.position.set(s.fly.x * M, s.fly.z * M, s.fly.y * M);
+        camera.rotation.set(s.fly.pitch, s.fly.yaw, 0);
+      } else {
+        camera.position.set(p.x * M, (unitElevation() + s.eye) * M, p.y * M);
+        camera.rotation.set(s.pitch, p.yaw, 0);
+      }
+      sky.position.copy(camera.position);
+      if (s.highQuality) composer.render();
+      else renderer.render(scene, camera);
+      if (now - lastReport > 80) {
+        lastReport = now;
+        if (s.mode === 'room') s.onMove({ ...p, pitch: s.pitch });
+        else s.onFly?.({ ...s.fly });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      canvas.removeEventListener('keydown', down);
+      canvas.removeEventListener('keyup', up);
+      canvas.removeEventListener('blur', blur);
+      canvas.removeEventListener('pointerdown', press);
+      canvas.removeEventListener('pointerup', release);
+      canvas.removeEventListener('pointermove', look);
+      composer.dispose();
+      envTex.dispose();
+      pmrem.dispose();
+      renderer.dispose();
+      el.removeChild(renderer.domElement);
+    };
+  }, []);
+
+  // Rebuild geometry whenever the 2D plan changes.
+  useEffect(() => {
+    const ref = sceneRef.current;
+    if (!ref) return;
+    if (ref.group) {
+      ref.unitRoot.remove(ref.group);
+      ref.group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    }
+    const built = buildScene(plan);
+    for (const d of built.doors) d.t = (state.current.doorModes[d.id] ?? 'open') === 'closed' ? 0 : 1;
+    ref.group = built.group;
+    ref.doors = built.doors;
+    enableShadows(ref.group);
+    ref.unitRoot.add(ref.group);
+    if (ref.furniture) {
+      ref.unitRoot.remove(ref.furniture);
+      ref.furniture.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    }
+    ref.furniture = buildFurniture(plan.furniture ?? []);
+    ref.furniture.visible = showFurniture;
+    enableShadows(ref.furniture);
+    ref.unitRoot.add(ref.furniture);
+    setCeilingLights(ref.group, lightsOn);
+    setCeilingLights(ref.furniture, lightsOn);
+  }, [plan]);
+
+  useEffect(() => {
+    if (sceneRef.current?.group) setCeilingLights(sceneRef.current.group, lightsOn);
+    if (sceneRef.current?.furniture) setCeilingLights(sceneRef.current.furniture, lightsOn);
+  }, [lightsOn]);
+
+  // The unit always sits at its storey inside the building; neighbourhood mode widens the sun's shadow area.
+  useEffect(() => {
+    const ref = sceneRef.current;
+    if (!ref) return;
+    const out = mode === 'neighbourhood';
+    const elev = unitElevation() * M;
+    ref.unitRoot.position.y = elev;
+    ref.massing.visible = true;
+    // Room mode keeps a small near plane for close walls, so its far plane stays shorter to preserve depth precision.
+    const far = out ? 3000 : 1500;
+    Object.assign(ref.camera, { near: out ? 0.3 : 0.05, far });
+    ref.camera.updateProjectionMatrix();
+
+    const { azimuth, elevation } = solarPosition(daylight);
+    const dir = sunDirection(azimuth, elevation);
+    const day = THREE.MathUtils.smoothstep(elevation, -6, 8); // civil twilight to full daylight
+    const direct = THREE.MathUtils.smoothstep(elevation, -0.5, 12);
+    ref.sky.material.uniforms.sunPosition.value.copy(dir);
+    ref.envSky.material.uniforms.sunPosition.value.copy(dir);
+    ref.scene.background = null;
+    const horizon = new THREE.Color(0x0b1224).lerp(new THREE.Color(elevation < 10 ? 0xe9b98f : 0xc9d8e8), day);
+    // Aerial haze builds up exponentially with distance (about 25% at 300 m), thicker when the low sun crosses more air.
+    ref.scene.fog = new THREE.FogExp2(horizon, 0.0018 * (1 + 0.6 * (1 - direct)));
+
+    // Outdoors the scene is lit by the sky itself; indoors the neutral room environment keeps the walls readable,
+    // dimmed with the daylight.
+    if (out) {
+      ref.skyEnv?.dispose();
+      ref.skyEnv = ref.pmrem.fromScene(ref.envScene, 0, 0.1, 100);
+      ref.scene.environment = ref.skyEnv.texture;
+      ref.scene.environmentIntensity = 0.03 + 0.5 * day;
+    } else {
+      ref.scene.environment = ref.roomEnv;
+      ref.scene.environmentIntensity = 0.03 + 0.57 * day;
+    }
+
+    // One shadow map covers the whole campus in both modes, so neighbouring buildings and trees also shade the unit.
+    fitSunToBox(ref.sun, dir, campusBounds());
+    ref.sun.intensity = (out ? 3.6 : 3.2) * direct;
+    ref.sun.color.set(0xff9a55).lerp(new THREE.Color(0xfff1dc), THREE.MathUtils.smoothstep(elevation, 0, 25));
+    ref.sun.castShadow = highQuality && elevation > 0;
+    ref.sun.shadow.radius = out ? 2 : 3;
+    const hemi = ref.scene.getObjectByName('hemi') as THREE.HemisphereLight | undefined;
+    if (hemi) hemi.intensity = (out ? 0.25 : 0.35) * (0.08 + 0.92 * day);
+    // Lights come on in the campus windows from sunset, fully lit once it is dark.
+    setNightLights(1 - THREE.MathUtils.smoothstep(elevation, -4, 4));
+    ref.sun.shadow.bias = -0.0002;
+    ref.sun.shadow.normalBias = out ? 0.05 : 0.03;
+    ref.renderer.shadowMap.needsUpdate = true;
+  }, [mode, daylight.date, daylight.hour, highQuality]);
+
+  useEffect(() => {
+    if (sceneRef.current) sceneRef.current.renderer.toneMappingExposure = exposure;
+  }, [exposure]);
+
+  useEffect(() => {
+    if (sceneRef.current) setHorizontalFov(sceneRef.current.camera, fov);
+  }, [fov]);
+
+  useEffect(() => {
+    gtaoRef.current?.updateGtaoMaterial({ samples: aoSamples });
+    gtaoRef.current?.updatePdMaterial({ samples: aoSamples });
+  }, [aoSamples]);
+
+  useEffect(() => {
+    if (sceneRef.current) sceneRef.current.sun.castShadow = highQuality && solarPosition(daylight).elevation > 0;
+  }, [highQuality]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (sceneRef.current?.furniture) sceneRef.current.furniture.visible = showFurniture;
+  }, [showFurniture]);
+
+  useEffect(() => {
+    state.current.segs = [...collisionSegments(plan), ...doorSegments(plan, doorModes), ...(showFurniture ? furnitureSegments(plan.furniture ?? []) : [])];
+  }, [plan, doorModes, showFurniture]);
+
+  // Effects above rebuild or move shadow casters; redraw the (otherwise static) shadow map afterwards.
+  useEffect(() => {
+    if (sceneRef.current) sceneRef.current.renderer.shadowMap.needsUpdate = true;
+  }, [plan, showFurniture, mode, highQuality, lightsOn, doorModes, daylight]);
+
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === host.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  return (
+    <div className="walk" ref={host}>
+      <div className="walk-fps" ref={fpsRef} />
+      <button className="walk-fullscreen" onClick={() => toggleFullscreen(host.current!)}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
+      <div className="walk-hint">{mode === 'neighbourhood'
+        ? 'Click here, then WASD / arrows to fly · E / Space up · Q / C down · drag to look · Shift for speed · F full screen'
+        : 'Click here, then WASD / arrows to walk · drag to look · click a door to open/close · Shift to run · F full screen · double-click the 2D map to teleport'}</div>
+    </div>
+  );
+}

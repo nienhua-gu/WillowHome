@@ -1,0 +1,260 @@
+import type { CeilingLedCove, Fixture, Pendant, PendantRail, Plan, ProjectionScreen, Pt, Room, TrackLight, Wall } from './types';
+import { defaultFurniture } from './furniture';
+
+// Woningtype K.D3.8a, verdieping 5, The Green Gallery Diemen (Bnr. 430505).
+// Every coordinate below was measured from the vector data of the koperstekening
+// (03-06-2026, scale 1:50 on A2): 1 pt = 17.639 mm. The scale was verified against
+// the printed clear dimensions (<4320>, <3200>, <6000>, ... match within 2 mm).
+// Origin: inner face of the facade (x = 0) and inner face of the top wall (y = 0).
+
+const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [
+  { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 },
+];
+
+// Wall from its outline rectangle; the long side becomes the centreline (a -> b).
+const wall = (id: string, x0: number, y0: number, x1: number, y1: number, kind: Wall['kind'] = 'interior'): Wall =>
+  x1 - x0 >= y1 - y0
+    ? { id, kind, thickness: y1 - y0, a: { x: x0, y: (y0 + y1) / 2 }, b: { x: x1, y: (y0 + y1) / 2 } }
+    : { id, kind, thickness: x1 - x0, a: { x: (x0 + x1) / 2, y: y0 }, b: { x: (x0 + x1) / 2, y: y1 } };
+
+const rooms: Room[] = [
+  { id: 'sk1', name: 'slaapkamer 1', polygon: rect(0, 0, 4320, 3200) },
+  {
+    id: 'bad', name: 'badkamer', polygon: [
+      { x: 4420, y: 0 }, { x: 5999, y: 0 }, { x: 5999, y: 959 }, { x: 6348, y: 959 }, { x: 6348, y: 3200 }, { x: 4420, y: 3200 },
+    ],
+  },
+  { id: 'sk2', name: 'slaapkamer 2', polygon: rect(0, 3300, 3050, 5895) },
+  { id: 'sk3', name: 'slaapkamer 3', polygon: rect(0, 5994, 3050, 8096) },
+  {
+    id: 'gang', name: 'gang', polygon: [
+      { x: 3150, y: 3300 }, { x: 6348, y: 3300 }, { x: 6348, y: 4650 }, { x: 4250, y: 4650 }, { x: 4250, y: 8096 }, { x: 3150, y: 8096 },
+    ],
+  },
+  { id: 'toilet', name: 'toilet', polygon: rect(4820, 4750, 6348, 5836) },
+  { id: 'mk', name: 'meterkast', polygon: rect(4350, 4750, 4718, 5610) },
+  { id: 'ik', name: 'installatiekast', polygon: rect(4350, 5660, 4718, 6621) },
+  { id: 'kast', name: 'kast', polygon: rect(4820, 5948, 5169, 6621) },
+  { id: 'schacht', name: 'schacht', polygon: rect(5281, 5948, 6348, 7042) },
+  {
+    id: 'berging', name: 'berging', polygon: [
+      { x: 4350, y: 6720 }, { x: 5169, y: 6720 }, { x: 5169, y: 7154 }, { x: 6348, y: 7154 }, { x: 6348, y: 8850 }, { x: 4350, y: 8850 },
+    ],
+  },
+  {
+    id: 'woon', name: 'woonkamer / keuken', polygon: [
+      { x: 0, y: 8196 }, { x: 4250, y: 8196 }, { x: 4250, y: 8949 }, { x: 6348, y: 8949 },
+      { x: 6348, y: 12255 }, { x: 5999, y: 12255 }, { x: 5999, y: 12990 }, { x: 0, y: 12990 },
+    ],
+  },
+  { id: 'buiten', name: 'buitenruimte', polygon: rect(-3520, 8545, -720, 11075) },
+];
+
+const walls: Wall[] = [
+  wall('facade', -701, -210, 0, 13200, 'facade'),
+  wall('top', -701, -210, 6600, 0, 'party'),
+  wall('bottom', -701, 12990, 6600, 13200, 'party'),
+  wall('right', 6348, -210, 6600, 13200, 'party'),
+  wall('w-sk1', 0, 3200, 6348, 3300),
+  wall('w-sk1-bad', 4320, 0, 4420, 3200),
+  wall('w-sk2-sk3', 0, 5895, 3050, 5994),
+  wall('w-woon', 0, 8096, 4250, 8196),
+  wall('w-gang-w', 3050, 3300, 3150, 8096),
+  wall('w-gang-e', 4250, 4650, 4350, 8949),
+  wall('w-toilet-n', 4350, 4650, 6348, 4750),
+  wall('w-kast', 4718, 4750, 4820, 6720),
+  wall('w-mk', 4350, 5610, 4718, 5660),
+  wall('w-toilet-s', 4820, 5836, 6348, 5948),
+  wall('w-berg-n', 4350, 6621, 5169, 6720),
+  wall('w-schacht-w', 5169, 5836, 5281, 7154),
+  wall('w-schacht-s', 5281, 7042, 6348, 7154),
+  wall('w-berg-s', 4350, 8850, 6348, 8949),
+  wall('col-bad', 5999, 0, 6348, 959),
+  wall('col-woon', 5999, 12255, 6348, 12990),
+];
+
+// offset is measured from wall.a. For a horizontal wall side 1 swings toward +y,
+// for a vertical wall side 1 swings toward -x. swing 'right' = hinge at the far end.
+// Hinge points and leaf widths come from the door arcs in the drawing.
+const D = 2315;
+const openings: Plan['openings'] = [
+  { id: 'win-sk1', wallId: 'facade', kind: 'window', offset: 531 + 210, width: 1370, height: 2400, sill: 300 },
+  { id: 'win-sk2', wallId: 'facade', kind: 'window', offset: 4489 + 210, width: 1372, height: 2400, sill: 300 },
+  { id: 'win-sk3', wallId: 'facade', kind: 'window', offset: 6691 + 210, width: 1369, height: 2400, sill: 300 },
+  { id: 'd-balkon', wallId: 'facade', kind: 'balconyDoor', offset: 8890 + 210, width: 1369, leafWidth: 1174, height: 2400, swing: 'right', side: -1 },
+  { id: 'win-woon', wallId: 'facade', kind: 'window', offset: 11089 + 210, width: 1372, height: 2400, sill: 300 },
+  { id: 'd-voordeur', wallId: 'right', kind: 'door', offset: 3508 + 210, width: 930, height: D, swing: 'left', side: 1 },
+  { id: 'd-sk1', wallId: 'w-sk1', kind: 'door', offset: 3336, width: 936, height: D, swing: 'right', side: -1 },
+  { id: 'd-bad', wallId: 'w-sk1', kind: 'door', offset: 4866, width: 937, height: D, swing: 'right', side: 1 },
+  { id: 'd-sk2', wallId: 'w-gang-w', kind: 'door', offset: 4310 - 3300, width: 936, height: D, swing: 'right', side: 1 },
+  { id: 'd-sk3', wallId: 'w-gang-w', kind: 'door', offset: 7061 - 3300, width: 937, height: D, swing: 'right', side: 1 },
+  { id: 'd-woon', wallId: 'w-woon', kind: 'door', offset: 3266, width: 937, height: D, swing: 'right', side: 1 },
+  { id: 'd-toilet', wallId: 'w-toilet-n', kind: 'door', offset: 4881 - 4350, width: 937, height: D, swing: 'right', side: -1 },
+  { id: 'd-mk', wallId: 'w-gang-e', kind: 'door', offset: 4804 - 4650, width: 786, height: D, swing: 'left', side: 1 },
+  { id: 'd-ik', wallId: 'w-gang-e', kind: 'door', offset: 5628 - 4650, width: 937, height: D, swing: 'right', side: 1 },
+  { id: 'd-berging', wallId: 'w-gang-e', kind: 'door', offset: 7061 - 4650, width: 937, height: D, swing: 'right', side: 1 },
+];
+
+// Symbol centres taken from the drawing's vector symbols.
+// rotation: 0 = mounted on the wall above (-y), 90 = right wall, 180 = wall below, 270 = left wall.
+type F = [string, Fixture['kind'], number, number, number, number, string?];
+const SWITCH_HEIGHT = 1050;
+const STANDARD_OUTLET_HEIGHT = 300;
+const KITCHEN_OUTLET_HEIGHT = 1250;
+const raw: F[] = [
+  // ceiling light points (⊠, letter = switch group)
+  ['l-sk1', 'light', 2154, 1593, 2600, 0, 'j'],
+  ['l-bad', 'light', 5334, 1600, 2600, 0, 'k'],
+  ['l-sk2', 'light', 1525, 4598, 2600, 0, 'i'],
+  ['l-sk3', 'light', 1525, 7045, 2600, 0, 'h'],
+  ['l-gang-1', 'light', 4711, 3976, 2600, 0, 'a'],
+  ['l-gang-2', 'light', 3699, 5614, 2600, 0, 'a'],
+  ['l-toilet', 'light', 5334, 5293, 2600, 0, 'b'],
+  ['l-berging', 'light', 5350, 8002, 2600, 0, 'c'],
+  ['l-woon-e', 'lightCap', 1614, 9395, 2600, 0, 'e'], // living-room light point capped after moving the pendant to dining
+  ['l-woon-f', 'light', 1614, 11791, 2600, 0, 'f'],
+  ['l-woon-d', 'light', 5200, 11791, 2600, 0, 'd'],
+  ['l-buiten', 'light', -848, 9575, 2600, 270, 'g'],
+  // switches
+  ['sw-sk1', 'switch', 3140, 3142, SWITCH_HEIGHT, 180, 'j'],
+  ['sw-bad', 'switch', 4711, 3127, SWITCH_HEIGHT, 180, 'k/l'],
+  ['sw-sk2', 'switch', 2992, 4143, SWITCH_HEIGHT, 90, 'i'],
+  ['sw-sk3', 'switch', 2992, 6904, SWITCH_HEIGHT, 90, 'h'],
+  ['sw-gang-1', 'switch', 3208, 3525, SWITCH_HEIGHT, 270, 'a'],
+  ['sw-gang-2', 'switch', 6000, 4592, SWITCH_HEIGHT, 180, 'a'],
+  ['sw-gang-3', 'switch', 3608, 6785, SWITCH_HEIGHT, 270, 'a'],
+  ['sw-toilet', 'switch', 4893, 4884, SWITCH_HEIGHT, 0, 'b'],
+  ['sw-berging', 'switch', 4408, 6904, SWITCH_HEIGHT, 270, 'c'],
+  ['sw-woon-1', 'switch', 2981, 8252, SWITCH_HEIGHT, 0, 'g/e'],
+  ['sw-woon-2', 'switch', 3110, 8252, SWITCH_HEIGHT, 0, 'f/d'],
+  ['bel', 'switch', 6694, 4457, SWITCH_HEIGHT, 270, 'BEL'],
+  // wall sockets
+  ['s-sk1-1', 'socketDouble', 601, 182, STANDARD_OUTLET_HEIGHT, 0],
+  ['s-sk1-2', 'socketDouble', 2999, 182, STANDARD_OUTLET_HEIGHT, 0],
+  ['s-sk1-3', 'socketDouble', 2999, 3019, STANDARD_OUTLET_HEIGHT, 180],
+  ['s-sk1-4', 'socketDouble', 601, 3019, STANDARD_OUTLET_HEIGHT, 180],
+  ['s-sk2-1', 'socketDouble', 301, 3481, STANDARD_OUTLET_HEIGHT, 0],
+  ['s-sk2-2', 'socketDouble', 301, 5718, STANDARD_OUTLET_HEIGHT, 180],
+  ['s-sk2-3', 'socketDouble', 1651, 5713, STANDARD_OUTLET_HEIGHT, 180],
+  ['s-sk3-1', 'socketDouble', 2750, 6176, STANDARD_OUTLET_HEIGHT, 0],
+  ['s-sk3-2', 'socketDouble', 301, 7913, STANDARD_OUTLET_HEIGHT, 180],
+  // Moved by the owner from the lower wall (x 1835) to the top-left corner.
+  ['s-sk3-3', 'socketDouble', 360, 6176, STANDARD_OUTLET_HEIGHT, 0],
+  ['s-gang-entrance', 'socket', 3208, 3750, STANDARD_OUTLET_HEIGHT, 270],
+  ['s-gang', 'socketDouble', 3331, 6784, STANDARD_OUTLET_HEIGHT, 270],
+  ['s-bad', 'socket', 6168, 2955, 1100, 90, 'CAP'],
+  ['s-bad-ev', 'socket', 4616, 2528, 1800, 270, 'EV'],
+  ['s-berg-wtw', 'socket', 6168, 7534, 1200, 90, 'WTW'],
+  ['s-berg-wd', 'socket', 6168, 7989, 1200, 90, 'WD'],
+  ['s-berg-wm', 'socket', 6168, 8148, 1200, 90, 'WM'],
+  ['s-berg-vv', 'socket', 4973, 8668, STANDARD_OUTLET_HEIGHT, 180, 'VV'],
+  ['s-woon-1', 'socketDouble', 4551, 9131, STANDARD_OUTLET_HEIGHT, 0],
+  ['s-woon-2', 'socketDouble', 182, 10674, STANDARD_OUTLET_HEIGHT, 270],
+  ['s-woon-3', 'socketDouble', 601, 12808, STANDARD_OUTLET_HEIGHT, 180],
+  ['s-woon-4', 'socketDouble', 3150, 12808, STANDARD_OUTLET_HEIGHT, 180],
+  ['s-woon-5', 'socketDouble', 5700, 12808, STANDARD_OUTLET_HEIGHT, 180],
+  // Countertop outlet positions are indicative along the modeled kitchen worktop.
+  ['s-kitchen-1', 'socketDouble', 6168, 10450, KITCHEN_OUTLET_HEIGHT, 90, 'K1'],
+  ['s-kitchen-2', 'socketDouble', 6168, 11650, KITCHEN_OUTLET_HEIGHT, 90, 'K2'],
+  ['conduit-kitchen-boiler', 'conduit', 6168, 11050, STANDARD_OUTLET_HEIGHT, 90, 'SPARE'],
+  // data / sensors / controls
+  ['data-sk1', 'data', 810, 3019, STANDARD_OUTLET_HEIGHT, 180, 'DATA'],
+  ['data-woon', 'data', 669, 8338, STANDARD_OUTLET_HEIGHT, 0, 'DATA'],
+  ['icvf-woon', 'data', 2969, 8675, STANDARD_OUTLET_HEIGHT, 0, 'IC/VF'],
+  ['vdd', 'data', 6099, 3974, 1500, 90, 'VDD'],
+  ['th-sk1', 'thermostat', 2751, 2947, 1500, 180, 'TH'],
+  ['th-sk2', 'thermostat', 2799, 3754, 1500, 90, 'TH'],
+  ['th-sk3', 'thermostat', 2799, 6525, 1500, 90, 'TH'],
+  ['th-woon', 'thermostat', 2471, 8444, 1500, 0, 'TH'],
+  ['reg-vv', 'thermostat', 4757, 8599, 1500, 180, 'REG. VV'],
+  ['co2-sk1', 'co2', 3011, 2790, 1500, 180, 'CO2'],
+  ['co2-woon', 'co2', 2702, 8309, 1500, 0, 'CO2'],
+  ['rm-gang', 'smokeDetector', 3700, 3975, 2600, 0, 'R'],
+  // ventilation (indicative per drawing)
+  ['v-sk1', 'ventilation', 3805, 2183, 2600, 0, 'toevoer'],
+  ['v-sk2', 'ventilation', 2035, 4778, 2600, 0, 'toevoer'],
+  ['v-sk3', 'ventilation', 2035, 7530, 2600, 0, 'toevoer'],
+  ['v-woon-1', 'ventilation', 1000, 10174, 2600, 0, 'toevoer'],
+  ['v-woon-2', 'ventilation', 1000, 11175, 2600, 0, 'toevoer'],
+  ['v-bad', 'ventilation', 4785, 1599, 2600, 0, 'afvoer'],
+  ['v-toilet', 'ventilation', 6000, 5293, 2600, 0, 'afvoer'],
+  ['v-berging', 'ventilation', 5350, 7534, 2600, 0, 'afvoer'],
+  ['v-keuken-1', 'ventilation', 4450, 11105, 2600, 0, 'afvoer'],
+  ['v-keuken-2', 'ventilation', 4450, 11704, 2600, 0, 'afvoer'],
+];
+
+export const defaultPlan: Plan = {
+  id: 'K.D3.8a-430505',
+  name: 'Bnr. 430505 – K.D3.8a',
+  floorHeight: 2600,
+  rooms,
+  walls,
+  openings,
+  furniture: defaultFurniture,
+  fixtures: raw.map(([id, kind, x, y, height, rotation, label]) => ({ id, kind, x, y, height, rotation, label })),
+};
+
+// Living-room track along the bottom party wall (inner face y 12990, x 0..5999). A 600 mm offset
+// puts a 30° beam on the wall at about 1560 mm with a 2600 mm ceiling: the usual accent-light geometry.
+const TRACK_WALL_DISTANCE = 600;
+const TRACK_Y = 12990 - TRACK_WALL_DISTANCE;
+export const trackLights: TrackLight[] = [{
+  id: 'track-woon', a: { x: 1190, y: TRACK_Y }, b: { x: 4448, y: TRACK_Y },
+  // Dining table centre, midpoint between the table and island spots, and island centre.
+  headPositions: [{ x: 1390, y: TRACK_Y }, { x: 2819, y: TRACK_Y }, { x: 4248, y: TRACK_Y }],
+  wallNormal: { x: 0, y: 1 }, wallDistance: TRACK_WALL_DISTANCE, aimHeight: 1560,
+}];
+
+// Moooi Serpentine paper pendant (46 x 60 x 46 cm) over the dining table, with its underside 700 mm above the tabletop.
+export const pendants: Pendant[] = [{
+  id: 'pendant-serpentine', lightId: 'l-woon-f', model: '/models/moooi_serpentine_light.obj',
+  x: 1614, y: 11791, width: 460, height: 600, depth: 460, bottom: 1450,
+}];
+
+// Two-globe dining rail moved over the island, centred and aligned with its 2000 mm length.
+export const pendantRails: PendantRail[] = [{
+  id: 'rail-island', lightId: 'l-woon-d',
+  a: { x: 4248, y: 10635 }, b: { x: 4248, y: 11835 },
+  bottom: 1600, globeDiameter: 180, dimmer: 0.8,
+}];
+
+// 75-inch 16:9 image (1660 × 934 mm) on the couch-facing wall, centred over the couch.
+// Estimated seated viewing distance: about 2.1 m.
+export const projectionScreens: ProjectionScreen[] = [{
+  id: 'screen-woon', x: 1510, y: 8196, width: 1660, height: 934, bottom: 800, viewingDistance: 2150,
+}];
+
+// 20 mm, 45-degree LED profile along the living-room facade ceiling/wall corner, above the windows and balcony door.
+export const ceilingLedCoves: CeilingLedCove[] = [{
+  id: 'led-cove-woon-facade', wallX: 0, startY: 8196, endY: 12990, size: 20,
+}];
+
+// Placement of ref/underlay.png (the original drawing) in plan millimetres.
+export const underlay = { href: '/underlay.png', x: -4017.4, y: -990.6, width: 11465.3, height: 14993.3 };
+
+// Building storey data is provisional until the building sections are available. The current
+// 2600 mm ceiling height is a model placeholder, not a confirmed apartment dimension.
+export const building = {
+  unitFloor: 5, // storey index, ground floor = 0
+  floorToFloor: 2900, // mm
+  slab: 300, // mm
+  floors: 7, // number of storeys (guess)
+};
+
+// Window detailing, matched to the developer's interior rendering.
+export const windowStyle = {
+  frameColor: 0xcdbb8f, // champagne / bronze anodised aluminium
+  sillColor: 0xebe8e1, // light natural stone
+  frameWidth: 65, // visible frame and mullion width, mm
+  frameDepth: 70,
+  // Frame centre measured outward from the wall centreline. The drawing puts every facade frame 434 mm from the
+  // inner face of the 701 mm facade (between the insulation and the brick), i.e. 84 mm outside the centreline.
+  frameOffset: 84,
+  sashWidth: 45,
+  transomHeight: 1170, // height of the horizontal bar above the floor, mm
+  handleHeight: 1700,
+  sillThickness: 30,
+  sillOverhang: 20,
+  doorProfile: 60, // balcony door sash width, mm
+  doorBottomRail: 90,
+};
