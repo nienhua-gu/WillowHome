@@ -78,6 +78,39 @@ function tileMaterial(floor: boolean) {
   ctx.fillRect(0, 0, 256, 256);
   ctx.fillStyle = floor ? '#ccc7bd' : '#f1f1ef';
   ctx.fillRect(1.5, 1.5, 253, 253);
+  if (floor) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(1.5, 1.5, 253, 253);
+    ctx.clip();
+    // Soft tonal variation — lighter and darker patches for stone depth
+    for (let i = 0; i < 10; i++) {
+      const x = Math.random() * 256, y = Math.random() * 256, r = 30 + Math.random() * 90;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, Math.random() > 0.4 ? 'rgba(222,217,208,0.02)' : 'rgba(148,143,134,0.015)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+    }
+    // Fine grain / pores
+    ctx.globalAlpha = 0.01;
+    for (let i = 0; i < 500; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#dedad1' : '#a8a39a';
+      ctx.fillRect(Math.random() * 253 + 1.5, Math.random() * 253 + 1.5, 1.5, 1.5);
+    }
+    // Subtle veins
+    ctx.globalAlpha = 0.015;
+    ctx.strokeStyle = '#a8a49c';
+    ctx.lineWidth = 0.7;
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(Math.random() * 60, Math.random() * 256);
+      ctx.quadraticCurveTo(60 + Math.random() * 136, Math.random() * 256, 196 + Math.random() * 60, Math.random() * 256);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
