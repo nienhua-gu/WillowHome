@@ -297,7 +297,7 @@ export function buildSanitary(plan: Plan) {
     washbasin.position.set(b.wallX * M, 0, b.y * M);
     washbasin.rotation.y = -Math.PI / 2;
     // Mirror cabinet: 800×600×150 mm, bottom at 1250 mm (above socket zone ~1200 mm).
-    const mcBot = 1250, mcH = 600, mcW = 800, mcD = 150, mcMid = mcBot + mcH / 2;
+    const mcBot = 1050, mcH = 600, mcW = 800, mcD = 150, mcMid = mcBot + mcH / 2;
     const fw = 6; // frame thickness mm
     const mirrorGlass = new THREE.MeshStandardMaterial({ color: 0xc5cdd2, metalness: 0.95, roughness: 0.05 });
     const cabinetBack = new THREE.MeshStandardMaterial({ color: 0xdededd, roughness: 0.5 });
