@@ -74,9 +74,9 @@ function tileMaterial(floor: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = floor ? '#cac6c0' : '#d1d0ca';
+  ctx.fillStyle = floor ? '#f1ede6' : '#f8f8f7';
   ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = floor ? '#ede9e3' : '#f3f3ef';
+  ctx.fillStyle = floor ? '#eae6de' : '#f1f1ef';
   ctx.fillRect(1.5, 1.5, 253, 253);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
