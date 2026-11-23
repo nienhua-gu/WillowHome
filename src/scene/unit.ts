@@ -8,7 +8,7 @@ import { buildCeilingLedCove } from './ceilingLedCove';
 import { buildPendant } from './pendant';
 import { buildPendantRail } from './pendantRail';
 import { buildProjectionScreen } from './projectionScreen';
-import { buildTrackLight } from './trackLights';
+import { buildCeilingSpotFixture, buildTrackLight } from './trackLights';
 import { buildVentModel } from './ventilation';
 import { buildSanitary, sanitarySegments } from './sanitary';
 
@@ -185,7 +185,7 @@ function buildDoorFrame(w: Wall, o: Plan['openings'][number], outward: number) {
   add(-o.width / 2 + side / 2, o.height / 2, side, o.height, S.frameDepth);
   add(o.width / 2 - side / 2, o.height / 2, side, o.height, S.frameDepth);
   add(0, o.height - S.frameWidth / 2, o.width, S.frameWidth, S.frameDepth);
-  add(0, 10, o.width, 20, S.frameDepth + 40); // threshold
+  add(0, 0, o.width, 40, S.frameDepth + 40); // threshold — centred at floor so bottom sinks 20 mm below, no z-fight
   return g;
 }
 
@@ -229,7 +229,7 @@ export function doorSegments(plan: Plan, modes: Record<string, DoorMode>): Seg[]
   }
   return out;
 }
-export function buildScene(plan: Plan) {
+export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImageElement, tileW = 856, tileH = 428) {
   const g = new THREE.Group();
   const doors: Door[] = [];
   const H = plan.floorHeight;
@@ -266,7 +266,8 @@ export function buildScene(plan: Plan) {
   const glass = new THREE.MeshPhysicalMaterial({ color: 0xdfefff, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0, depthWrite: false });
   glass.userData.noShadow = true;
   const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
-  const revealFloorMat = new THREE.MeshStandardMaterial({ color: 0xc9a77c });
+  const thresholdMat = new THREE.MeshStandardMaterial({ color: 0x9a9893, roughness: 0.5, metalness: 0.05 });
+  const wetRoomIds = new Set(['d-bad', 'd-toilet']);
   for (const o of plan.openings) {
     const w = plan.walls.find(x => x.id === o.wallId);
     if (!w) continue;
@@ -276,12 +277,14 @@ export function buildScene(plan: Plan) {
       g.add(buildWindow(plan, w, o, glass));
       continue;
     }
-    // Floor strip across the wall thickness so the doorway has no gap underneath.
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(o.width * M, 0.002, w.thickness * M), revealFloorMat);
     const midO = o.offset + o.width / 2;
-    sill.position.set((w.a.x + ux * midO) * M, 0.001, (w.a.y + uy * midO) * M);
-    sill.rotation.y = -Math.atan2(uy, ux);
-    g.add(sill);
+    if (wetRoomIds.has(o.id)) {
+      // Grey stone threshold for bathroom and toilet
+      const stone = new THREE.Mesh(new THREE.BoxGeometry(o.width * M, 0.012, w.thickness * M), thresholdMat);
+      stone.position.set((w.a.x + ux * midO) * M, 0.006, (w.a.y + uy * midO) * M);
+      stone.rotation.y = -Math.atan2(uy, ux);
+      g.add(stone);
+    }
     // Door leaf hangs on a pivot at the hinge so it can swing between closed and open.
     const side = o.side ?? 1;
     const leafW = o.leafWidth ?? o.width;
@@ -313,13 +316,79 @@ export function buildScene(plan: Plan) {
     g.add(pivot);
     doors.push({ id: o.id, pivot, leaf, closed, delta, t: 1 });
   }
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xc9a77c, roughness: 0.55, side: THREE.DoubleSide });
+  const pvcMat = (() => {
+    // Tile: 856mm wide × 428mm tall (landscape), simple grid, no stagger.
+    // Canvas: 2×2 tiles with alternating flips for variety.
+    const TW = 512, TH = 256;
+    const W = TW * 2, H = TH * 2;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d')!;
+
+    // Pre-rotate portrait source image 90° CW into a landscape TW×TH canvas.
+    let landscape: HTMLCanvasElement | null = null;
+    if (tileImg) {
+      const lc = document.createElement('canvas');
+      lc.width = TW; lc.height = TH;
+      const lx = lc.getContext('2d')!;
+      lx.translate(TW / 2, TH / 2);
+      lx.rotate(Math.PI / 2);
+      lx.drawImage(tileImg, -TH / 2, -TW / 2, TH, TW);
+      landscape = lc;
+    }
+
+    const drawTile = (cx: number, cy: number, flipX: boolean, flipY: boolean) => {
+      ctx.save();
+      ctx.translate(cx + (flipX ? TW : 0), cy + (flipY ? TH : 0));
+      ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      if (landscape) {
+        ctx.drawImage(landscape, 0, 0, TW, TH);
+      } else {
+        ctx.fillStyle = '#9faf9d';
+        ctx.fillRect(0, 0, TW, TH);
+      }
+      ctx.restore();
+    };
+
+    // 2×2 grid: normal | H-flip / V-flip | both-flip
+    drawTile(0,  0,  false, false);
+    drawTile(TW, 0,  true,  false);
+    drawTile(0,  TH, false, true);
+    drawTile(TW, TH, true,  true);
+
+    // Grout lines — very subtle
+    ctx.fillStyle = 'rgba(140,155,135,0.18)';
+    ctx.fillRect(0,      0,      W, 2);
+    ctx.fillRect(0,      TH - 1, W, 2);
+    ctx.fillRect(0,      H - 1,  W, 1);
+    ctx.fillRect(TW - 1, 0,      2, H);
+    ctx.fillRect(0,      0,      1, H);
+    ctx.fillRect(W - 1,  0,      1, H);
+
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 8;
+    return new THREE.MeshStandardMaterial({ map, color: floorColor, roughness: 0.80, side: THREE.DoubleSide });
+  })();
+  // Texture covers 2 tiles wide × 2 tiles tall in world space (metres)
+  const PLANK_W = 2 * tileW * M, PLANK_L = 2 * tileH * M;
+  const wetRooms = new Set(['bad', 'toilet']);
   const outdoorMat = new THREE.MeshStandardMaterial({ color: 0x9a9a95, side: THREE.DoubleSide });
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide });
   for (const r of plan.rooms) {
     const shape = new THREE.Shape(r.polygon.map(p => new THREE.Vector2(p.x * M, -p.y * M)));
     const geo = new THREE.ShapeGeometry(shape);
-    const floor = new THREE.Mesh(geo, r.id === 'buiten' ? outdoorMat : floorMat);
+    if (r.id !== 'buiten' && !wetRooms.has(r.id)) {
+      const pos = geo.getAttribute('position');
+      const uv = geo.getAttribute('uv');
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, pos.getX(i) / PLANK_W, pos.getY(i) / PLANK_L);
+      }
+      uv.needsUpdate = true;
+    }
+    const mat = r.id === 'buiten' ? outdoorMat : pvcMat;
+    const floor = new THREE.Mesh(geo, mat);
     floor.rotation.x = -Math.PI / 2;
     g.add(floor);
     if (r.id !== 'buiten') {
@@ -328,6 +397,33 @@ export function buildScene(plan: Plan) {
       ceil.position.y = H * M;
       g.add(ceil);
     }
+  }
+
+  // Tile fill across wall thickness at non-wet doorways — same UV mapping as room floors so the pattern continues
+  for (const o of plan.openings) {
+    if (o.kind === 'window' || wetRoomIds.has(o.id)) continue;
+    const w = plan.walls.find(x => x.id === o.wallId);
+    if (!w) continue;
+    const { ux, uy } = wallFrame(w);
+    const cx = w.a.x + ux * (o.offset + o.width / 2);
+    const cy = w.a.y + uy * (o.offset + o.width / 2);
+    const hw = o.width / 2, ht = w.thickness / 2;
+    const pts = [
+      new THREE.Vector2((cx - ux * hw - uy * ht) * M, -(cy - uy * hw + ux * ht) * M),
+      new THREE.Vector2((cx + ux * hw - uy * ht) * M, -(cy + uy * hw + ux * ht) * M),
+      new THREE.Vector2((cx + ux * hw + uy * ht) * M, -(cy + uy * hw - ux * ht) * M),
+      new THREE.Vector2((cx - ux * hw + uy * ht) * M, -(cy - uy * hw - ux * ht) * M),
+    ];
+    const geo = new THREE.ShapeGeometry(new THREE.Shape(pts));
+    const pos = geo.getAttribute('position');
+    const uv = geo.getAttribute('uv');
+    for (let i = 0; i < pos.count; i++) {
+      uv.setXY(i, pos.getX(i) / PLANK_W, pos.getY(i) / PLANK_L);
+    }
+    uv.needsUpdate = true;
+    const fill = new THREE.Mesh(geo, pvcMat);
+    fill.rotation.x = -Math.PI / 2;
+    g.add(fill);
   }
 
   const electricalModels: Partial<Record<FixtureKind, THREE.Group>> = {
@@ -388,6 +484,11 @@ export function buildScene(plan: Plan) {
   for (const p of pendantRails) g.add(buildPendantRail(p, H));
   for (const s of projectionScreens) g.add(buildProjectionScreen(s));
   for (const c of ceilingLedCoves) g.add(buildCeilingLedCove(c, H));
+  // Hallway single-spot downlights
+  g.add(buildCeilingSpotFixture(4711, 3976, H, [[4711, 0, 3976]]));
+  g.add(buildCeilingSpotFixture(3699, 5614, H, [[3699, 0, 5614]]));
+  // Toilet room single-spot downlight
+  g.add(buildCeilingSpotFixture(5334, 5293, H, [[5334, 0, 5293]]));
   g.add(buildSanitary(plan));
   return { group: g, doors };
 }

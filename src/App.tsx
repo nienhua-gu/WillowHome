@@ -7,6 +7,11 @@ import { sanitaryFootprints } from './sanitary';
 import Walk3D, { type Daylight, type DoorMode, type FlyCamera, type Player, type ViewMode } from './Walk3D';
 
 const STORAGE_KEY = 'home-plan-v3';
+
+const TILE_PRESETS = [
+  { name: 'Sage microcement — 856×428 mm',       src: '/floor-tile.webp',       w: 856, h: 428 },
+  { name: 'Noveno click SRC beige — 910×450 mm', src: '/floor-tile-beige.png',  w: 910, h: 450 },
+] as const;
 const WALK_STORAGE_KEY = 'home-plan-walk-v1';
 
 type WalkPreferences = {
@@ -265,6 +270,9 @@ export default function App() {
   const toggleDoor = (id: string) => setDoorModes(m => ({ ...m, [id]: (m[id] ?? 'open') === 'closed' ? 'open' : 'closed' }));
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ furn?: string; dx?: number; dy?: number; pan?: { sx: number; sy: number; vx: number; vy: number } } | null>(null);
+  const [measuring, setMeasuring] = useState(false);
+  const [measurePts, setMeasurePts] = useState<{ a: Pt; b?: Pt } | null>(null);
+  const [measureCursor, setMeasureCursor] = useState<Pt | null>(null);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify({ furnitureVersion: FURNITURE_VERSION, furniture: plan.furniture })); }, [plan.furniture]);
   const [layouts, setLayouts] = useState<Layout[]>(() => loadLayouts(plan.furniture));
@@ -279,6 +287,7 @@ export default function App() {
 
   const selectedFurn = plan.furniture.find(f => f.id === selectedId) ?? null;
   const [showFurniture, setShowFurniture] = useState(walkPreferences.showFurniture);
+  const [tileIdx, setTileIdx] = useState(1);
   const wallById = useMemo(() => Object.fromEntries(plan.walls.map(w => [w.id, w])), [plan.walls]);
   const walkPreferencesRef = useRef<WalkPreferences>(walkPreferences);
   const savedWalkPreferencesRef = useRef('');
@@ -316,6 +325,17 @@ export default function App() {
 
   const onPointerDown = (e: React.PointerEvent) => {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    if (measuring) {
+      const p = toPlan(e.clientX, e.clientY);
+      if (!measurePts || measurePts.b) {
+        setMeasurePts({ a: p });
+        setMeasureCursor(null);
+      } else {
+        setMeasurePts({ a: measurePts.a, b: p });
+        setMeasureCursor(null);
+      }
+      return;
+    }
     const furn = (e.target as Element).closest('[data-furn]');
     if (furn) {
       const id = furn.getAttribute('data-furn')!;
@@ -328,6 +348,10 @@ export default function App() {
     }
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (measuring && measurePts && !measurePts.b) {
+      setMeasureCursor(toPlan(e.clientX, e.clientY));
+      return;
+    }
     const d = drag.current;
     if (!d) return;
     if (d.furn) {
@@ -414,6 +438,12 @@ export default function App() {
         ) : (
           <>
           <p className="muted">Units: mm. Drag to pan, scroll to zoom, drag furniture to move. Arrow keys nudge 10 mm (Shift = 100 mm), R rotates, Delete removes furniture. Electrical fixtures are fixed.</p>
+          <div className="row tight">
+            <button className={measuring ? 'active' : ''} onClick={() => { setMeasuring(m => !m); setMeasurePts(null); setMeasureCursor(null); }}>
+              {measuring ? 'Measuring (click to cancel)' : 'Measure'}
+            </button>
+            {measurePts?.b && <button onClick={() => { setMeasurePts(null); setMeasureCursor(null); }}>Clear</button>}
+          </div>
           <label>Snap <select value={snap} onChange={e => setSnap(+e.target.value)}>{[0, 5, 10, 50, 100].map(s => <option key={s} value={s}>{s || 'off'}</option>)}</select></label>
           <label>Original drawing overlay <input type="range" min={0} max={1} step={0.05} value={underlayOpacity} onChange={e => setUnderlayOpacity(+e.target.value)} /></label>
           <h2>3D walk-in</h2>
@@ -429,6 +459,9 @@ export default function App() {
           <label>Ceiling lights on <input type="checkbox" checked={lightsOn} onChange={e => setLightsOn(e.target.checked)} /></label>
           <div className="row tight">Doors: <button onClick={() => setAllDoors('open')}>Open all</button><button onClick={() => setAllDoors('closed')}>Close all</button><button onClick={() => setAllDoors('hidden')}>Hide all</button></div>
           <label>Show furniture <input type="checkbox" checked={showFurniture} onChange={e => setShowFurniture(e.target.checked)} /></label>
+          <label>Floor tile <select value={tileIdx} onChange={e => setTileIdx(+e.target.value)}>
+            {TILE_PRESETS.map((p, i) => <option key={i} value={i}>{p.name}</option>)}
+          </select></label>
           {selectedFurn && (
             <div className="panel">
               <h2>{selectedFurn.name}</h2>
@@ -549,9 +582,25 @@ export default function App() {
             <circle r={200} />
           </g>
         )}
+        {measuring && measurePts && (() => {
+          const b = measurePts.b ?? measureCursor;
+          const dist = b ? Math.round(Math.hypot(b.x - measurePts.a.x, b.y - measurePts.a.y)) : null;
+          const mx = b ? (measurePts.a.x + b.x) / 2 : null;
+          const my = b ? (measurePts.a.y + b.y) / 2 : null;
+          return (
+            <g className="measure-overlay" style={{ pointerEvents: 'none' }}>
+              {b && <line className="measure-line" x1={measurePts.a.x} y1={measurePts.a.y} x2={b.x} y2={b.y} />}
+              <circle className="measure-dot" cx={measurePts.a.x} cy={measurePts.a.y} r={80} />
+              {measurePts.b && <circle className="measure-dot" cx={measurePts.b.x} cy={measurePts.b.y} r={80} />}
+              {dist !== null && mx !== null && my !== null && (
+                <text className="measure-label" x={mx} y={my - 120} textAnchor="middle" fontSize={200}>{dist} mm</text>
+              )}
+            </g>
+          );
+        })()}
       </svg>
       )}
-      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} exposure={exposure} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} />}
+      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} exposure={exposure} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} tileUrl={TILE_PRESETS[tileIdx].src} tileW={TILE_PRESETS[tileIdx].w} tileH={TILE_PRESETS[tileIdx].h} />}
     </div>
   );
 }

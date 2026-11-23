@@ -21,9 +21,9 @@ export type { DoorMode } from './scene/unit';
 export type Player = { x: number; y: number; yaw: number; pitch?: number }; // plan mm, yaw/pitch radians
 export type FlyCamera = { x: number; y: number; z: number; yaw: number; pitch: number }; // plan mm, z is height
 export type ViewMode = 'room' | 'neighbourhood';
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; exposure: number; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; exposure: number; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number };
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, exposure, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor }: Props) {
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, exposure, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   const gtaoRef = useRef<GTAOPass | null>(null);
@@ -259,15 +259,26 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     };
   }, []);
 
-  // Rebuild geometry whenever the 2D plan changes.
+  const tileImgRef = useRef<HTMLImageElement | null>(null);
+  const [tileImgReady, setTileImgReady] = useState(false);
   useEffect(() => {
+    setTileImgReady(false);
+    const img = document.createElement('img');
+    img.onload = () => { tileImgRef.current = img; setTileImgReady(true); };
+    img.onerror = () => { tileImgRef.current = null; setTileImgReady(true); };
+    img.src = tileUrl;
+  }, [tileUrl]);
+
+  // Rebuild geometry whenever the 2D plan or floor colour changes (wait for tile image).
+  useEffect(() => {
+    if (!tileImgReady) return;
     const ref = sceneRef.current;
     if (!ref) return;
     if (ref.group) {
       ref.unitRoot.remove(ref.group);
       ref.group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     }
-    const built = buildScene(plan);
+    const built = buildScene(plan, 0xffffff, tileImgRef.current ?? undefined, tileW, tileH);
     for (const d of built.doors) d.t = (state.current.doorModes[d.id] ?? 'open') === 'closed' ? 0 : 1;
     ref.group = built.group;
     ref.doors = built.doors;
@@ -283,7 +294,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     ref.unitRoot.add(ref.furniture);
     setCeilingLights(ref.group, lightsOn);
     setCeilingLights(ref.furniture, lightsOn);
-  }, [plan]);
+  }, [plan, tileImgReady, tileW, tileH]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (sceneRef.current?.group) setCeilingLights(sceneRef.current.group, lightsOn);
