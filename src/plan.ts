@@ -142,7 +142,7 @@ const raw: F[] = [
   ['s-sk3-3', 'socketDouble', 360, 6176, STANDARD_OUTLET_HEIGHT, 0],
   ['s-gang-entrance', 'socket', 3208, 3750, STANDARD_OUTLET_HEIGHT, 270],
   ['s-gang', 'socketDouble', 3331, 6784, STANDARD_OUTLET_HEIGHT, 270],
-  ['s-bad', 'socket', 6168, 2955, 1100, 90, 'CAP'],
+  ['s-bad', 'socketDouble', 6168, 2955, 1100, 90, 'CAP'],
   ['s-bad-ev', 'socket', 4616, 2528, 1800, 270, 'EV'],
   ['s-berg-wtw', 'socket', 6168, 7534, 1200, 90, 'WTW'],
   ['s-berg-wd', 'socket', 6168, 7989, 1200, 90, 'WD'],
