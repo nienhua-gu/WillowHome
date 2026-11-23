@@ -285,6 +285,67 @@ function vanityBasin(b: typeof sanitary.basin) {
   return g;
 }
 
+// Three-spot ceiling track light (black, 300×100 mm base, Ø65 spots).
+// Spot 1 → shower, Spot 2 → room centre, Spot 3 → vanity/sink.
+function bathroomSpotlight(plan: Plan, root: THREE.Group) {
+  const ceilH = plan.floorHeight;
+  const rx = 5334, rz = 1600; // mount centre = l-bad ceiling point in room coords
+
+  const g = new THREE.Group();
+  g.name = 'bathroom-ceiling-spotlight';
+
+  const black = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5, metalness: 0.35 });
+  const bulbGlow = new THREE.MeshStandardMaterial({ color: 0xfff9e8, emissive: 0xfff9e8, emissiveIntensity: 2.5 });
+
+  // Base plate: 100 mm (X) × 20 mm (Y) × 300 mm (Z), flush against ceiling
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(100 * M, 20 * M, 300 * M), black);
+  plate.position.set(rx * M, (ceilH - 10) * M, rz * M);
+  g.add(plate);
+
+  // World-space aim targets [room-x, height, room-y]
+  const aims: Array<[number, number, number]> = [
+    [5200, 1200,  465],  // shower (mid-height, centre of shower area)
+    [5334,   50, 1600],  // room centre (floor level)
+    [6200,  850, 2530],  // vanity sink (counter height)
+  ];
+  const offsets = [-100, 0, 100] as const; // spot Z offsets along 300 mm plate
+
+  for (let i = 0; i < 3; i++) {
+    const oz = offsets[i];
+    const collarPos = new THREE.Vector3(rx * M, (ceilH - 20) * M, (rz + oz) * M);
+    const aim      = new THREE.Vector3(aims[i][0] * M, aims[i][1] * M, aims[i][2] * M);
+    const dir      = aim.clone().sub(collarPos).normalize();
+    const quat     = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+
+    // Pivot collar (Ø70, 15 mm tall)
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(35 * M, 35 * M, 15 * M, 24), black);
+    collar.position.copy(collarPos);
+    g.add(collar);
+
+    // Spot body (Ø65, 115 mm long) tilted toward aim
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(32.5 * M, 32.5 * M, 115 * M, 24), black);
+    body.quaternion.copy(quat);
+    body.position.copy(collarPos).addScaledVector(dir, 57.5 * M);
+    g.add(body);
+
+    // Glowing aperture disc
+    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(18 * M, 18 * M, 4 * M, 24), bulbGlow);
+    bulb.quaternion.copy(quat);
+    bulb.position.copy(collarPos).addScaledVector(dir, 113 * M);
+    g.add(bulb);
+
+    // SpotLight (same pattern as trackLights.ts)
+    const spot = new THREE.SpotLight(0xfff8e8, 6, 6, THREE.MathUtils.degToRad(22), 0.5, 2);
+    spot.position.copy(collarPos).addScaledVector(dir, 60 * M);
+    spot.target.position.copy(aim);
+    spot.castShadow = false;
+    spot.userData.ceilingLight = true;
+    g.add(spot, spot.target);
+  }
+
+  root.add(g);
+}
+
 export function buildSanitary(plan: Plan) {
   const root = new THREE.Group();
   root.name = 'fixed-sanitary';
@@ -296,8 +357,8 @@ export function buildSanitary(plan: Plan) {
     washbasin.name = b.id;
     washbasin.position.set(b.wallX * M, 0, b.y * M);
     washbasin.rotation.y = -Math.PI / 2;
-    // Mirror cabinet: 800×600×150 mm, bottom at 1000 mm (Dutch ergonomic standard).
-    const mcBot = 1000, mcH = 600, mcW = 800, mcD = 150, mcMid = mcBot + mcH / 2;
+    // Mirror cabinet: 800×600×150 mm, top at 2000 mm (NL standard: top edge ~200 cm).
+    const mcBot = 1225, mcH = 600, mcW = 800, mcD = 150, mcMid = mcBot + mcH / 2;
     const fw = 6; // frame thickness mm
     const mirrorGlass = new THREE.MeshStandardMaterial({ color: 0xc5cdd2, metalness: 0.95, roughness: 0.05 });
     const cabinetBack = new THREE.MeshStandardMaterial({ color: 0xdededd, roughness: 0.5 });
@@ -334,6 +395,7 @@ export function buildSanitary(plan: Plan) {
       washbasin.add(ll);
     }
     root.add(washbasin);
+    bathroomSpotlight(plan, root);
     const r = sanitary.radiator, radiator = new THREE.Group();
     radiator.name = r.id;
     radiator.position.set(r.wallX * M, r.bottom * M, r.y * M);

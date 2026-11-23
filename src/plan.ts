@@ -104,7 +104,7 @@ const KITCHEN_OUTLET_HEIGHT = 1250;
 const raw: F[] = [
   // ceiling light points (⊠, letter = switch group)
   ['l-sk1', 'light', 2154, 1593, 2600, 0, 'j'],
-  ['l-bad', 'light', 5334, 1600, 2600, 0, 'k'],
+  ['l-bad', 'lightCap', 5334, 1600, 2600, 0, 'k'], // replaced by bathroomSpotlight 3-spot fixture
   ['l-sk2', 'light', 1525, 4598, 2600, 0, 'i'],
   ['l-sk3', 'light', 1525, 7045, 2600, 0, 'h'],
   ['l-gang-1', 'light', 4711, 3976, 2600, 0, 'a'],
