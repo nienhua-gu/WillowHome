@@ -31,7 +31,7 @@ const defaultWalkPreferences = (): WalkPreferences => {
   const now = new Date();
   return {
     show3d: true,
-    eyeHeight: 1650,
+    eyeHeight: 1600,
     floorHeight: defaultPlan.floorHeight,
     player: { x: 3000, y: 11420, yaw: -Math.PI / 2, pitch: -0.45 },
     highQuality: true,
