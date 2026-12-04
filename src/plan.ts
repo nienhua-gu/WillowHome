@@ -105,11 +105,10 @@ const raw: F[] = [
   // ceiling light points (⊠, letter = switch group)
   ['l-sk1', 'light', 2154, 1593, 2600, 0, 'j'],
   ['l-bad', 'lightCap', 5334, 1600, 2600, 0, 'k'], // replaced by bathroomSpotlight 3-spot fixture
+  ['l-shower', 'lightCap', 5484, 465, 2600, 0, 'k'], // shower single-spot downlight
   ['l-sk2', 'light', 1525, 4598, 2600, 0, 'i'],
   ['l-sk3', 'light', 1525, 7045, 2600, 0, 'h'],
-  ['l-gang-1', 'light', 4711, 3976, 2600, 0, 'a'],
-  ['l-gang-2', 'light', 3699, 5614, 2600, 0, 'a'],
-  ['l-toilet', 'light', 5334, 5293, 2600, 0, 'b'],
+
   ['l-berging', 'light', 5350, 8002, 2600, 0, 'c'],
   ['l-woon-e', 'lightCap', 1614, 9395, 2600, 0, 'e'], // living-room light point capped after moving the pendant to dining
   ['l-woon-f', 'light', 1614, 11791, 2600, 0, 'f'],
@@ -194,9 +193,9 @@ export const defaultPlan: Plan = {
   fixtures: raw.map(([id, kind, x, y, height, rotation, label]) => ({ id, kind, x, y, height, rotation, label })),
 };
 
-// Living-room track along the bottom party wall (inner face y 12990, x 0..5999). A 600 mm offset
-// puts a 30° beam on the wall at about 1560 mm with a 2600 mm ceiling: the usual accent-light geometry.
-const TRACK_WALL_DISTANCE = 600;
+// Living-room track along the bottom party wall (inner face y 12990, x 0..5999). A 300 mm offset
+// gives a steeper beam angle aimed at the wall at about 1560 mm with a 2600 mm ceiling.
+const TRACK_WALL_DISTANCE = 300;
 const TRACK_Y = 12990 - TRACK_WALL_DISTANCE;
 export const trackLights: TrackLight[] = [{
   id: 'track-woon', a: { x: 1190, y: TRACK_Y }, b: { x: 4448, y: TRACK_Y },

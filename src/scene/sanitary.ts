@@ -4,6 +4,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import type { Plan } from '../types';
 import { sanitary, sanitaryFootprints, SANITARY_FINISH } from '../sanitary';
 import { M, type Seg, wallFrame } from './core';
+import { buildCeilingSpotFixture } from './trackLights';
 
 RectAreaLightUniformsLib.init();
 
@@ -74,29 +75,31 @@ function tileMaterial(floor: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = floor ? '#cec9c0' : '#f8f8f7';
+  // Grout (darker than before for visible contrast)
+  ctx.fillStyle = floor ? '#d4d1c8' : '#ebebea';
   ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = floor ? '#ccc7bd' : '#f1f1ef';
-  ctx.fillRect(1.5, 1.5, 253, 253);
+  // Tile face
+  ctx.fillStyle = floor ? '#d4d1c8' : '#f4f4f2';
+  ctx.fillRect(2, 2, 252, 252);
   if (floor) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(1.5, 1.5, 253, 253);
+    ctx.rect(2, 2, 252, 252);
     ctx.clip();
     // Soft tonal variation — lighter and darker patches for stone depth
     for (let i = 0; i < 10; i++) {
       const x = Math.random() * 256, y = Math.random() * 256, r = 30 + Math.random() * 90;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, Math.random() > 0.4 ? 'rgba(222,217,208,0.02)' : 'rgba(148,143,134,0.015)');
+      g.addColorStop(0, Math.random() > 0.4 ? 'rgba(222,217,208,0.025)' : 'rgba(130,125,118,0.02)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 256);
     }
     // Fine grain / pores
-    ctx.globalAlpha = 0.01;
+    ctx.globalAlpha = 0.012;
     for (let i = 0; i < 500; i++) {
       ctx.fillStyle = Math.random() > 0.5 ? '#dedad1' : '#a8a39a';
-      ctx.fillRect(Math.random() * 253 + 1.5, Math.random() * 253 + 1.5, 1.5, 1.5);
+      ctx.fillRect(Math.random() * 252 + 2, Math.random() * 252 + 2, 1.5, 1.5);
     }
     // Subtle veins
     ctx.globalAlpha = 0.015;
@@ -111,11 +114,43 @@ function tileMaterial(floor: boolean) {
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+  // Baked-in shadow: dark gradient along the bottom & right inside edges of the tile
+  // (simulates the shadow a raised tile casts into the adjacent grout, regardless of light angle)
+  const shadowW = 4;
+  ctx.globalAlpha = floor ? 0.08 : 0.06;
+  // bottom edge shadow
+  const gb = ctx.createLinearGradient(0, 254 - shadowW, 0, 254);
+  gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.fillStyle = gb; ctx.fillRect(2, 254 - shadowW, 252, shadowW);
+  // right edge shadow
+  const gr = ctx.createLinearGradient(254 - shadowW, 0, 254, 0);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.fillStyle = gr; ctx.fillRect(254 - shadowW, 2, shadowW, 252);
+  // top & left highlight (tile edge facing the light)
+  ctx.globalAlpha = floor ? 0.04 : 0.03;
+  const gt = ctx.createLinearGradient(0, 2, 0, 2 + shadowW);
+  gt.addColorStop(0, 'rgba(255,255,255,1)'); gt.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gt; ctx.fillRect(2, 2, 252, shadowW);
+  const gl = ctx.createLinearGradient(2, 0, 2 + shadowW, 0);
+  gl.addColorStop(0, 'rgba(255,255,255,1)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gl; ctx.fillRect(2, 2, shadowW, 252);
+  ctx.globalAlpha = 1;
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map, roughness: floor ? 0.8 : 0.3, side: THREE.DoubleSide });
+  // Bump map: white tile face raised above dark grout lines
+  const bc = document.createElement('canvas');
+  bc.width = bc.height = 256;
+  const bctx = bc.getContext('2d')!;
+  bctx.fillStyle = '#111'; // grout = low
+  bctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = '#fff'; // tile face = high
+  bctx.fillRect(2, 2, 252, 252);
+  const bumpMap = new THREE.CanvasTexture(bc);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: floor ? 0.012 : 0.008, roughness: floor ? 0.8 : 0.3, side: THREE.DoubleSide });
 }
 
 function finishes(plan: Plan, root: THREE.Group) {
@@ -286,7 +321,7 @@ function vanityBasin(b: typeof sanitary.basin) {
 }
 
 // Three-spot ceiling track light (black, 300×100 mm base, Ø65 spots).
-// Spot 1 → shower, Spot 2 → room centre, Spot 3 → vanity/sink.
+// Spot 1 → bathroom toilet, Spot 2 → opposite/west wall, Spot 3 → vanity/sink.
 function bathroomSpotlight(plan: Plan, root: THREE.Group) {
   const ceilH = plan.floorHeight;
   const rx = 5334, rz = 1600; // mount centre = l-bad ceiling point in room coords
@@ -304,8 +339,8 @@ function bathroomSpotlight(plan: Plan, root: THREE.Group) {
 
   // World-space aim targets [room-x, height, room-y]
   const aims: Array<[number, number, number]> = [
-    [5200, 1200,  465],  // shower (mid-height, centre of shower area)
-    [5334,   50, 1600],  // room centre (floor level)
+    [6200,  400, 1450],  // bathroom toilet (east wall, pan height)
+    [4500, 1200, 1500],  // opposite west wall (mid-height)
     [6200,  850, 2530],  // vanity sink (counter height)
   ];
   const offsets = [-100, 0, 100] as const; // spot Z offsets along 300 mm plate
@@ -335,7 +370,7 @@ function bathroomSpotlight(plan: Plan, root: THREE.Group) {
     g.add(bulb);
 
     // SpotLight (same pattern as trackLights.ts)
-    const spot = new THREE.SpotLight(0xfff8e8, 6, 6, THREE.MathUtils.degToRad(22), 0.5, 2);
+    const spot = new THREE.SpotLight(0xfff8e8, 3.6, 6, THREE.MathUtils.degToRad(40), 0.4, 2);
     spot.position.copy(collarPos).addScaledVector(dir, 60 * M);
     spot.target.position.copy(aim);
     spot.castShadow = false;
@@ -345,6 +380,7 @@ function bathroomSpotlight(plan: Plan, root: THREE.Group) {
 
   root.add(g);
 }
+
 
 export function buildSanitary(plan: Plan) {
   const root = new THREE.Group();
@@ -357,45 +393,42 @@ export function buildSanitary(plan: Plan) {
     washbasin.name = b.id;
     washbasin.position.set(b.wallX * M, 0, b.y * M);
     washbasin.rotation.y = -Math.PI / 2;
-    // Mirror cabinet: 800×600×150 mm, top at 2000 mm (NL standard: top edge ~200 cm).
-    const mcBot = 1225, mcH = 600, mcW = 800, mcD = 150, mcMid = mcBot + mcH / 2;
-    const fw = 6; // frame thickness mm
+    // Mirror cabinet: 800×700×157 mm, two mirror doors, LED side panels extending outward.
+    const mcBot = 1225, mcH = 700, mcW = 800, mcD = 157, mcMid = mcBot + mcH / 2;
+    const ledPanelW = 30; // mm each panel protrudes beyond cabinet edge
     const mirrorGlass = new THREE.MeshStandardMaterial({ color: 0xc5cdd2, metalness: 0.95, roughness: 0.05 });
-    const cabinetBack = new THREE.MeshStandardMaterial({ color: 0xdededd, roughness: 0.5 });
-    // Cabinet body
-    box(washbasin, 0, mcMid, mcD / 2, mcW, mcH, mcD, cabinetBack);
-    // Chrome perimeter frame on front face
-    box(washbasin, 0,                mcBot + mcH - fw / 2, mcD + 3, mcW,  fw, fw, chrome); // top
-    box(washbasin, 0,                mcBot +      fw / 2,  mcD + 3, mcW,  fw, fw, chrome); // bottom
-    box(washbasin, -(mcW / 2 - fw / 2), mcMid,            mcD + 3, fw, mcH, fw, chrome);  // left
-    box(washbasin,  (mcW / 2 - fw / 2), mcMid,            mcD + 3, fw, mcH, fw, chrome);  // right
-    // Three-panel dividers
-    const pw = (mcW - 2 * fw - 6) / 3; // ≈261 mm per panel (two 3 mm dividers)
-    box(washbasin, -(pw / 2 + 1.5), mcMid, mcD + 3, 3, mcH - 2 * fw, fw, chrome);
-    box(washbasin,  (pw / 2 + 1.5), mcMid, mcD + 3, 3, mcH - 2 * fw, fw, chrome);
-    // Mirror panels (left, centre, right)
-    const iH = mcH - 2 * fw, pCx = pw + 3; // pCx: outer-panel centre x from cabinet centre
-    box(washbasin, -pCx, mcMid, mcD + 2, pw, iH, 4, mirrorGlass);
-    box(washbasin,    0, mcMid, mcD + 2, pw, iH, 4, mirrorGlass);
-    box(washbasin,  pCx, mcMid, mcD + 2, pw, iH, 4, mirrorGlass);
-    // Vertical LED strips centred in left/right panels
-    const ledH = iH - 120, ledW = 48;
-    const ledMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff8f4, emissiveIntensity: 2.8 });
-    box(washbasin, -pCx, mcMid, mcD + 4, ledW, ledH, 2, ledMat);
-    box(washbasin,  pCx, mcMid, mcD + 4, ledW, ledH, 2, ledMat);
-    // Touch control buttons at bottom-centre of centre panel
-    box(washbasin, -18, mcBot + 44, mcD + 4, 14, 14, 2, chrome);
-    box(washbasin,  18, mcBot + 44, mcD + 4, 14, 14, 2, chrome);
-    // RectAreaLights for LED strips — emit into the room (+Z in group local space)
-    for (const sx of [-pCx, pCx]) {
-      const ll = new THREE.RectAreaLight(0xfff8f4, 8, ledW * M, ledH * M);
+    const cabinetWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.45 });
+    const ledSideMat  = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfffdf8, emissiveIntensity: 3.5 });
+    // Cabinet body: full 800 mm width
+    box(washbasin, 0, mcMid, mcD / 2, mcW, mcH, mcD, cabinetWhite);
+    // Two large frameless mirror doors covering the full cabinet front, 2 mm centre gap
+    const doorW = mcW / 2 - 1; // 399 mm each
+    box(washbasin, -(doorW / 2 + 1), mcMid, mcD + 2, doorW, mcH - 2, 3, mirrorGlass);
+    box(washbasin,  (doorW / 2 + 1), mcMid, mcD + 2, doorW, mcH - 2, 3, mirrorGlass);
+    // LED side panels: extend outward beyond cabinet. Only +Z (front) face is emissive.
+    // BoxGeometry material order: [+X, -X, +Y, -Y, +Z(front), -Z(back)]
+    const ledSx = mcW / 2 + ledPanelW / 2; // 415 mm from centre
+    const ledPanelMats = [cabinetWhite, cabinetWhite, cabinetWhite, cabinetWhite, ledSideMat, cabinetWhite];
+    for (const sx of [-ledSx, ledSx]) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(ledPanelW * M, mcH * M, mcD * M), ledPanelMats);
+      mesh.position.set(sx * M, mcMid * M, (mcD / 2) * M);
+      washbasin.add(mesh);
+    }
+    // RectAreaLights: side panels emit toward the room (+Z in group local space)
+    for (const sx of [-ledSx, ledSx]) {
+      const ll = new THREE.RectAreaLight(0xfffdf8, 10, ledPanelW * M, mcH * M);
       ll.position.set(sx * M, mcMid * M, (mcD + 5) * M);
-      ll.rotation.y = Math.PI; // default emit is -Z; flip to +Z (into room)
+      ll.rotation.y = Math.PI;
       ll.userData.ceilingLight = true;
       washbasin.add(ll);
     }
     root.add(washbasin);
     bathroomSpotlight(plan, root);
+    const s = sanitary.shower;
+    root.add(buildCeilingSpotFixture(
+      s.x1 - 500, (s.y0 + s.y1) / 2, plan.floorHeight,
+      [[s.x1 - 500, 0, (s.y0 + s.y1) / 2]],
+    ));
     const r = sanitary.radiator, radiator = new THREE.Group();
     radiator.name = r.id;
     radiator.position.set(r.wallX * M, r.bottom * M, r.y * M);

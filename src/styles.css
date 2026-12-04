@@ -88,3 +88,6 @@ svg { min-width: 0; }
 .north text { fill: #222; font-weight: 700; }
 .dist line { stroke: #17f; stroke-width: 12; stroke-dasharray: 50 30; }
 .dist text { fill: #17f; }
+.measure-line { stroke: #e63; stroke-width: 25; stroke-dasharray: 80 40; fill: none; }
+.measure-dot { fill: #e63; stroke: #fff; stroke-width: 25; }
+.measure-label { fill: #e63; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 60; }

@@ -35,12 +35,74 @@ export function buildTrackLight(t: TrackLight, ceiling: number) {
     face.userData.noShadow = true;
     g.add(face);
 
-    const spot = new THREE.SpotLight(0xffd6a0, 6, 6, THREE.MathUtils.degToRad(18), 0.55, 2);
+    const spot = new THREE.SpotLight(0xffd6a0, 3.6, 6, THREE.MathUtils.degToRad(18), 0.55, 2);
     spot.position.copy(face.position);
     spot.target.position.copy(aim);
     spot.castShadow = false;
     spot.userData.ceilingLight = true;
     g.add(spot, spot.target);
   }
+  return g;
+}
+
+// Black N-spot ceiling fixture (same look as the bathroom 3-spot).
+// rx/rz: room-mm mount centre. aims: [room-x, height-mm, room-y] per spot.
+// n=1 uses a larger body suited to a hallway/room single downlight.
+export function buildCeilingSpotFixture(
+  rx: number, rz: number, ceilH: number,
+  aims: Array<[number, number, number]>,
+): THREE.Group {
+  const n = aims.length;
+  const isSingle = n === 1;
+
+  // Single: same dimensions as shower spot; multi: narrow strip
+  const baseW = isSingle ? 100 : 80;
+  const baseL = isSingle ? 100 : 60 + n * 70;
+  const collarR = isSingle ? 35 : 30;
+  const bodyR   = isSingle ? 32.5 : 30;
+  const bodyLen = isSingle ? 115 : 100;
+  const bulbR   = isSingle ? 18 : 16;
+
+  const black = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5, metalness: 0.35 });
+  const bulbGlow = new THREE.MeshStandardMaterial({ color: 0xfff9e8, emissive: 0xfff9e8, emissiveIntensity: 2.5 });
+
+  const g = new THREE.Group();
+  g.name = 'ceiling-spot-fixture';
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(baseW * M, 20 * M, baseL * M), black);
+  plate.position.set(rx * M, (ceilH - 10) * M, rz * M);
+  g.add(plate);
+
+  const step = n > 1 ? (baseL - 60) / (n - 1) : 0;
+  const start = -(step * (n - 1)) / 2;
+
+  for (let i = 0; i < n; i++) {
+    const oz = start + i * step;
+    const collarPos = new THREE.Vector3(rx * M, (ceilH - 20) * M, (rz + oz) * M);
+    const aim = new THREE.Vector3(aims[i][0] * M, aims[i][1] * M, aims[i][2] * M);
+    const dir = aim.clone().sub(collarPos).normalize();
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(collarR * M, collarR * M, 20 * M, 24), black);
+    collar.position.copy(collarPos);
+    g.add(collar);
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(bodyR * M, bodyR * M, bodyLen * M, 24), black);
+    body.quaternion.copy(quat);
+    body.position.copy(collarPos).addScaledVector(dir, bodyLen / 2 * M);
+    g.add(body);
+
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(bulbR * M, 16, 8), bulbGlow);
+    bulb.position.copy(collarPos).addScaledVector(dir, (bodyLen - bulbR) * M);
+    g.add(bulb);
+
+    const spot = new THREE.SpotLight(0xfff8e8, 3.6, 6, THREE.MathUtils.degToRad(40), 0.4, 2);
+    spot.position.copy(collarPos).addScaledVector(dir, bodyLen / 2 * M);
+    spot.target.position.copy(aim);
+    spot.castShadow = false;
+    spot.userData.ceilingLight = true;
+    g.add(spot, spot.target);
+  }
+
   return g;
 }
