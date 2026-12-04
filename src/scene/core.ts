@@ -36,9 +36,18 @@ export function enableShadows(root: THREE.Object3D) {
 export const GAP = 15; // keeps building slabs off the unit's own floor/ceiling planes (z-fighting)
 
 export function unitBounds(plan: Plan) {
-  const xs = plan.walls.flatMap(w => [w.a.x - w.thickness / 2, w.b.x + w.thickness / 2, w.a.x, w.b.x]);
-  const ys = plan.walls.flatMap(w => [w.a.y - w.thickness / 2, w.b.y + w.thickness / 2, w.a.y, w.b.y]);
-  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const w of plan.walls) {
+    const { ux, uy } = wallFrame(w);
+    // Thickness extends perpendicularly to the wall direction; only apply it in that axis.
+    const hx = Math.abs(uy) * w.thickness / 2;
+    const hy = Math.abs(ux) * w.thickness / 2;
+    x0 = Math.min(x0, w.a.x - hx, w.b.x - hx);
+    x1 = Math.max(x1, w.a.x + hx, w.b.x + hx);
+    y0 = Math.min(y0, w.a.y - hy, w.b.y - hy);
+    y1 = Math.max(y1, w.a.y + hy, w.b.y + hy);
+  }
+  return { x0, x1, y0, y1 };
 }
 
 // Shapes are drawn in (x, -z) so that rotating them flat (-90° about x) lands them on the plan.
