@@ -23,7 +23,10 @@ export type { DoorMode } from './scene/unit';
 export type Player = { x: number; y: number; yaw: number; pitch?: number }; // plan mm, yaw/pitch radians
 export type FlyCamera = { x: number; y: number; z: number; yaw: number; pitch: number }; // plan mm, z is height
 export type ViewMode = 'room' | 'neighbourhood';
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; chrome?: boolean; outdoorDetail?: 'glb' | 'massing' | 'auto' };
+// playerScript: a ref to an in-progress room-mode camera glide. Walk3D reads it every tick;
+// set current to null when done. Avoids setState-per-frame re-renders during act 3.
+export type PlayerScript = { from: Player; to: Player; t0: number; len: number };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; playerScript?: { current: PlayerScript | null }; chrome?: boolean; outdoorDetail?: 'glb' | 'massing' | 'auto' };
 
 // Shadows and point/spot lights only exist within this distance of the camera (metres).
 const SHADOW_RANGE = 50, LIGHT_RANGE = 50;
@@ -85,7 +88,7 @@ function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number
   );
 }
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, chrome = true, outdoorDetail = 'glb' }: Props) {
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true, outdoorDetail = 'glb' }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   // Virtual joystick state: fwd/strafe in [-1, 1], set by touch UI, read by tick loop.
@@ -100,6 +103,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; group?: THREE.Group; furniture?: THREE.Group; doors: Door[]; sun: THREE.DirectionalLight; renderer: THREE.WebGLRenderer; unitRoot: THREE.Group; massing: THREE.Group; massingBuildings: THREE.Group; sky: Sky; envSky: Sky; envScene: THREE.Scene; pmrem: THREE.PMREMGenerator; roomEnv: THREE.Texture; skyEnv: THREE.WebGLRenderTarget | null } | null>(null);
 
   (state.current as { joystick?: { fwd: number; strafe: number } }).joystick = joystick.current;
+  (state.current as { playerScript?: { current: PlayerScript | null } }).playerScript = playerScript;
   state.current.eye = eyeHeight;
   state.current.fov = fov;
   state.current.onMove = onMove;
@@ -290,12 +294,23 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         fl.x += (-sy * cp * fwd + cy * strafe) * v;
         fl.y += (-cy * cp * fwd - sy * strafe) * v;
         fl.z = Math.max(300, fl.z + (sp * fwd + rise) * v);
-      } else if (fwd || strafe) {
-        const speed = (keys.has('ShiftLeft') ? 2600 : 1300) * dt / Math.hypot(fwd, strafe);
-        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-        p.x += (-sin * fwd + cos * strafe) * speed;
-        p.y += (-cos * fwd - sin * strafe) * speed;
-        collide(p, s.segs);
+      } else {
+        const ps = (s as { playerScript?: { current: PlayerScript | null } }).playerScript?.current;
+        if (ps) {
+          const easeT = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+          const u = easeT((performance.now() - ps.t0) / 1000 / ps.len);
+          p.x   = ps.from.x   + (ps.to.x   - ps.from.x)   * u;
+          p.y   = ps.from.y   + (ps.to.y   - ps.from.y)   * u;
+          p.yaw = ps.from.yaw + (ps.to.yaw - ps.from.yaw) * u;
+          s.pitch = (ps.from.pitch ?? 0) + ((ps.to.pitch ?? 0) - (ps.from.pitch ?? 0)) * u;
+          if (u >= 1) (s as { playerScript?: { current: PlayerScript | null } }).playerScript!.current = null;
+        } else if (fwd || strafe) {
+          const speed = (keys.has('ShiftLeft') ? 2600 : 1300) * dt / Math.hypot(fwd, strafe);
+          const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+          p.x += (-sin * fwd + cos * strafe) * speed;
+          p.y += (-cos * fwd - sin * strafe) * speed;
+          collide(p, s.segs);
+        }
       }
       for (const d of sceneRef.current?.doors ?? []) {
         const mode = s.doorModes[d.id] ?? 'open';

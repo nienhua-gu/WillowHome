@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { hotspots } from './plan';
 import { defaultPlan } from './plan';
-import Walk3D, { type Daylight, type DoorMode, type FlyCamera, type Player } from './Walk3D';
+import Walk3D, { type Daylight, type DoorMode, type FlyCamera, type Player, type PlayerScript } from './Walk3D';
 
 // Living-room starting position: standing near the dining table, looking toward the balcony windows.
 const START_PLAYER: Player = { x: 2500, y: 9800, yaw: Math.PI, pitch: -0.15 };
@@ -60,6 +60,7 @@ export default function Viewer() {
   const [player, setPlayer] = useState<Player>(START_PLAYER);
   const flyRef = useRef<FlyCamera>(START_FLY);
   const [teleportSeq, setTeleportSeq] = useState(0);
+  const playerScriptRef = useRef<PlayerScript | null>(null);
   const script = useRef<FlyCamera | null>(introCamera(0));
   const [phase, setPhase] = useState<'intro' | 'room'>('intro');
   const [veil, setVeil] = useState(true); // initial black while campus loads
@@ -85,25 +86,12 @@ export default function Viewer() {
       // 古宅 appears immediately, then fades out after 3 s
       setGuzhai(true);
       timers.push(window.setTimeout(() => setGuzhai(false), 3000));
-      // Act 3: set starting position first, then switch to room mode to avoid a snap
+      // Act 3: hand off to Walk3D's internal playerScript — no React re-renders per frame
       script.current = null;
-      setPlayer({ x: ACT3_FROM.x, y: ACT3_FROM.y, yaw: ACT3_FROM.yaw, pitch: ACT3_FROM.pitch ?? 0 });
+      setPlayer(ACT3_FROM);
       setTeleportSeq(s => s + 1);
+      playerScriptRef.current = { from: ACT3_FROM, to: ACT3_TO, t0: performance.now(), len: ACT3_LEN };
       setPhase('room');
-      const t3 = performance.now();
-      const tick3 = () => {
-        const T = (performance.now() - t3) / 1000;
-        const u = ease(Math.min(1, T / ACT3_LEN));
-        setPlayer({
-          x:     ACT3_FROM.x     + (ACT3_TO.x     - ACT3_FROM.x)     * u,
-          y:     ACT3_FROM.y     + (ACT3_TO.y     - ACT3_FROM.y)     * u,
-          yaw:   ACT3_FROM.yaw   + (ACT3_TO.yaw   - ACT3_FROM.yaw)   * u,
-          pitch: (ACT3_FROM.pitch ?? 0) + ((ACT3_TO.pitch ?? 0) - (ACT3_FROM.pitch ?? 0)) * u,
-        });
-        setTeleportSeq(s => s + 1);
-        if (T < ACT3_LEN) raf = requestAnimationFrame(tick3);
-      };
-      raf = requestAnimationFrame(tick3);
     };
     const start = () => {
       t0 = performance.now();
@@ -153,6 +141,7 @@ export default function Viewer() {
         daylight={todayDaylight(hour)}
         mode={intro ? 'neighbourhood' : 'room'}
         scripted={script}
+        playerScript={playerScriptRef}
         chrome={!intro}
         doorModes={doorModes}
         onToggleDoor={toggleDoor}
