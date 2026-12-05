@@ -21,7 +21,6 @@ type WalkPreferences = {
   player: Player;
   highQuality: boolean;
   lightsOn: boolean;
-  exposure: number;
   fov: number;
   aoSamples: number;
   daylight: Daylight;
@@ -41,7 +40,6 @@ const defaultWalkPreferences = (): WalkPreferences => {
     player: { x: 3000, y: 11420, yaw: -Math.PI / 2, pitch: -0.45 },
     highQuality: true,
     lightsOn: false,
-    exposure: 0.9,
     fov: 85,
     aoSamples: 16,
     daylight: { date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, hour: 14 },
@@ -83,7 +81,6 @@ const loadWalkPreferences = (): WalkPreferences => {
       },
       highQuality: bool(saved.highQuality, defaults.highQuality),
       lightsOn: bool(saved.lightsOn, defaults.lightsOn),
-      exposure: clamp(number(saved.exposure, defaults.exposure), 0.4, 1.6),
       fov: clamp(number(saved.fov, defaults.fov), 50, 120),
       aoSamples: Math.round(samples / 4) * 4,
       daylight: {
@@ -256,7 +253,6 @@ export default function App() {
   const [teleportSeq, setTeleportSeq] = useState(0);
   const [highQuality, setHighQuality] = useState(walkPreferences.highQuality);
   const [lightsOn, setLightsOn] = useState(walkPreferences.lightsOn);
-  const [exposure, setExposure] = useState(walkPreferences.exposure);
   const [fov, setFov] = useState(walkPreferences.fov);
   const [aoSamples, setAoSamples] = useState(walkPreferences.aoSamples);
   const [daylight, setDaylight] = useState<Daylight>(walkPreferences.daylight);
@@ -292,7 +288,7 @@ export default function App() {
   const walkPreferencesRef = useRef<WalkPreferences>(walkPreferences);
   const savedWalkPreferencesRef = useRef('');
   walkPreferencesRef.current = {
-    show3d, eyeHeight, floorHeight: plan.floorHeight, player, highQuality, lightsOn, exposure, fov, aoSamples,
+    show3d, eyeHeight, floorHeight: plan.floorHeight, player, highQuality, lightsOn, fov, aoSamples,
     daylight, mode, fly, siteOverlay, doorModes, showFurniture,
   };
 
@@ -429,7 +425,6 @@ export default function App() {
             <p className="muted">Campus from the situatietekening (1:500). Your unit is on storey {building.unitFloor} of Willow III. Willow III's storey count is a placeholder. Double-click the map to move the camera there.</p>
             <label>Site drawing overlay <input type="range" min={0} max={1} step={0.05} value={siteOverlay} onChange={e => setSiteOverlay(+e.target.value)} /></label>
             <label>High-quality lighting <input type="checkbox" checked={highQuality} onChange={e => setHighQuality(e.target.checked)} /></label>
-            <label>Exposure {exposure.toFixed(2)} <input type="range" min={0.4} max={1.6} step={0.05} value={exposure} onChange={e => setExposure(+e.target.value)} /></label>
             <label>Field of view {fov}° <input type="range" min={50} max={120} step={5} value={fov} onChange={e => setFov(+e.target.value)} /></label>
             <label>Shading samples {aoSamples} <input type="range" min={8} max={32} step={4} value={aoSamples} onChange={e => setAoSamples(+e.target.value)} /></label>
             <label>Date <input type="date" value={daylight.date} onChange={e => e.target.value && setDaylight(d => ({ ...d, date: e.target.value }))} /></label>
@@ -451,7 +446,6 @@ export default function App() {
           <label>Camera height (mm) <input type="number" value={eyeHeight} onChange={e => setEyeHeight(+e.target.value)} /></label>
           <label>Ceiling height (mm, provisional) <input type="number" value={plan.floorHeight} onChange={e => setPlan(p => ({ ...p, floorHeight: +e.target.value }))} /></label>
           <label>High-quality lighting <input type="checkbox" checked={highQuality} onChange={e => setHighQuality(e.target.checked)} /></label>
-          <label>Exposure {exposure.toFixed(2)} <input type="range" min={0.4} max={1.6} step={0.05} value={exposure} onChange={e => setExposure(+e.target.value)} /></label>
             <label>Field of view {fov}° <input type="range" min={50} max={120} step={5} value={fov} onChange={e => setFov(+e.target.value)} /></label>
             <label>Shading samples {aoSamples} <input type="range" min={8} max={32} step={4} value={aoSamples} onChange={e => setAoSamples(+e.target.value)} /></label>
             <label>Date <input type="date" value={daylight.date} onChange={e => e.target.value && setDaylight(d => ({ ...d, date: e.target.value }))} /></label>
@@ -600,7 +594,7 @@ export default function App() {
         })()}
       </svg>
       )}
-      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} exposure={exposure} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} tileUrl={TILE_PRESETS[tileIdx].src} tileW={TILE_PRESETS[tileIdx].w} tileH={TILE_PRESETS[tileIdx].h} />}
+      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} tileUrl={TILE_PRESETS[tileIdx].src} tileW={TILE_PRESETS[tileIdx].w} tileH={TILE_PRESETS[tileIdx].h} />}
     </div>
   );
 }

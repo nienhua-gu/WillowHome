@@ -23,9 +23,9 @@ export type { DoorMode } from './scene/unit';
 export type Player = { x: number; y: number; yaw: number; pitch?: number }; // plan mm, yaw/pitch radians
 export type FlyCamera = { x: number; y: number; z: number; yaw: number; pitch: number }; // plan mm, z is height
 export type ViewMode = 'room' | 'neighbourhood';
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; exposure: number; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number };
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, exposure, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH }: Props) {
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   const gtaoRef = useRef<GTAOPass | null>(null);
@@ -55,7 +55,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     let ratio = maxRatio;
     renderer.setPixelRatio(ratio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = exposure;
+    renderer.toneMappingExposure = 0.4;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // The sun never moves, so the shadow map is only redrawn when something that casts shadows changes.
@@ -356,11 +356,10 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     ref.sun.shadow.bias = -0.0002;
     ref.sun.shadow.normalBias = out ? 0.05 : 0.03;
     ref.renderer.shadowMap.needsUpdate = true;
+    // Exposure: 0.4 in full daylight, 1.0 at night, 2-hour transition around sunrise/sunset.
+    // At 52°N the sun travels ~15°/hr near the horizon, so 30° of elevation ≈ 2 hours.
+    ref.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, 0.4, THREE.MathUtils.smoothstep(elevation, 0, 30));
   }, [mode, daylight.date, daylight.hour, highQuality]);
-
-  useEffect(() => {
-    if (sceneRef.current) sceneRef.current.renderer.toneMappingExposure = exposure;
-  }, [exposure]);
 
   useEffect(() => {
     if (sceneRef.current) setHorizontalFov(sceneRef.current.camera, fov);
