@@ -11,6 +11,8 @@ import { M, enableShadows, unitElevation } from './scene/core';
 import { buildFurniture, furnitureSegments } from './scene/furniture/index';
 import { type Daylight, campusBounds, fitSunToBox, solarPosition, sunDirection } from './scene/lighting';
 import { setNightLights } from './scene/site/facade';
+import { loadNeighbourGlbs, setGlbNightLights } from './scene/site/neighboursGlb';
+import GlbDebugPanel from './scene/site/GlbDebugPanel';
 import { buildSite } from './scene/site/index';
 import { type Door, type DoorMode, buildScene, collide, collisionSegments, doorSegments, setCeilingLights } from './scene/unit';
 import { setHorizontalFov, toggleFullscreen } from './scene/view';
@@ -109,6 +111,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     enableShadows(massing);
     scene.add(unitRoot, massing);
     sceneRef.current = { scene, camera, doors: [], sun, renderer, unitRoot, massing, sky, envSky, envScene, pmrem, roomEnv: envTex, skyEnv: null };
+    const cleanupGlbs = loadNeighbourGlbs(massing);
     gtaoRef.current = null;
 
     // Contact shadows in corners and under furniture (ground-truth ambient occlusion).
@@ -243,6 +246,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     raf = requestAnimationFrame(tick);
 
     return () => {
+      cleanupGlbs();
       cancelAnimationFrame(raf);
       ro.disconnect();
       canvas.removeEventListener('keydown', down);
@@ -346,7 +350,9 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     const hemi = ref.scene.getObjectByName('hemi') as THREE.HemisphereLight | undefined;
     if (hemi) hemi.intensity = (out ? 0.25 : 0.35) * (0.08 + 0.92 * day);
     // Lights come on in the campus windows from sunset, fully lit once it is dark.
-    setNightLights(1 - THREE.MathUtils.smoothstep(elevation, -4, 4));
+    const nightLevel = 1 - THREE.MathUtils.smoothstep(elevation, -4, 4);
+    setNightLights(nightLevel);
+    setGlbNightLights(nightLevel);
     ref.sun.shadow.bias = -0.0002;
     ref.sun.shadow.normalBias = out ? 0.05 : 0.03;
     ref.renderer.shadowMap.needsUpdate = true;
@@ -396,6 +402,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
       <div className="walk-hint">{mode === 'neighbourhood'
         ? 'Click here, then WASD / arrows to fly · E / Space up · Q / C down · drag to look · Shift for speed · F full screen'
         : 'Click here, then WASD / arrows to walk · drag to look · click a door to open/close · Shift to run · F full screen · double-click the 2D map to teleport'}</div>
+      {mode === 'neighbourhood' && <GlbDebugPanel />}
     </div>
   );
 }

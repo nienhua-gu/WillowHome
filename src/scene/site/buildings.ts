@@ -7,6 +7,7 @@ import { HOME_BRICK, brickMaterial } from '../materials';
 import { balconies } from './balconies';
 import { BAY, PANE, type Place, climbers, facadeSlots, litRooms, windowBays, windowRhythm } from './facade';
 import { type Opening, shell } from './shell';
+import { GLB_BUILDING_IDS } from './neighboursGlb';
 import { willowI } from './willow1';
 import { willowII } from './willow2';
 
@@ -91,9 +92,10 @@ export function campusBuildings(plan: Plan) {
   };
   buildings.forEach((b, i) => g.add(
     b.id === homeBuildingId ? homeBuilding(b, plan, mats)
+      : GLB_BUILDING_IDS.has(b.id) ? new THREE.Group()
       : b.id === 'willow-ii' ? willowII(b, mats, i + 3)
       : b.id === 'willow-i' ? willowI(b, mats, i + 3)
-        : neighbourBuilding(b, TINTS[i % TINTS.length], i + 3, mats),
+      : neighbourBuilding(b, TINTS[i % TINTS.length], i + 3, mats),
   ));
   return g;
 }
