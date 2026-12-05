@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import type { Plan } from '../types';
 import { sanitary, sanitaryFootprints, SANITARY_FINISH } from '../sanitary';
@@ -40,14 +41,14 @@ function cylinder(g: THREE.Group, a: number[], b: number[], radius: number, mat:
 }
 
 // Closed-bottom ceramic shell with a real recessed bowl, rather than a solid white block.
-// Each loop is [width, depth, centre-Z, height, corner exponent].
+// Each loop is [width, depth, centre-Z, height, corner exponent, centre-X?].
 function bowl(g: THREE.Group, loops: number[][]) {
   const positions: number[] = [], indices: number[] = [];
   const N = 64;
-  for (const [w, d, z, h, exponent] of loops) {
+  for (const [w, d, z, h, exponent, x = 0] of loops) {
     for (let i = 0; i < N; i++) {
       const t = i / N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
-      positions.push(Math.sign(c) * Math.abs(c) ** exponent * w / 2 * M, h * M, (z + Math.sign(s) * Math.abs(s) ** exponent * d / 2) * M);
+      positions.push((x + Math.sign(c) * Math.abs(c) ** exponent * w / 2) * M, h * M, (z + Math.sign(s) * Math.abs(s) ** exponent * d / 2) * M);
     }
   }
   for (let k = 0; k < loops.length - 1; k++) {
@@ -58,7 +59,7 @@ function bowl(g: THREE.Group, loops: number[][]) {
   }
   const last = loops[loops.length - 1];
   const center = positions.length / 3;
-  positions.push(0, last[3] * M, last[2] * M);
+  positions.push((last[5] ?? 0) * M, last[3] * M, last[2] * M);
   for (let i = 0; i < N; i++) indices.push(center, (loops.length - 1) * N + (i + 1) % N, (loops.length - 1) * N + i);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -171,7 +172,7 @@ function finishes(plan: Plan, root: THREE.Group) {
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 2 * M;
     root.add(floor);
-    const tileHeight = room.id === 'bad' ? plan.floorHeight : 1200;
+    const tileHeight = plan.floorHeight;
     room.polygon.forEach((a, i) => {
       const b = room.polygon[(i + 1) % room.polygon.length];
       const len = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
@@ -208,6 +209,49 @@ function finishes(plan: Plan, root: THREE.Group) {
   }
 }
 
+const brushed = new THREE.MeshStandardMaterial({ color: 0xb9bdbf, metalness: 0.85, roughness: 0.38 });
+
+// Ideal Standard Oleas M2 dual-flush plate, 234 × 154 × 8.5 mm, white: two square-cornered keys side by side.
+function flushPlate(g: THREE.Group, centreHeight: number) {
+  box(g, 0, centreHeight, 4.25, 234, 154, 8.5, plateEdge);
+  box(g, 0, centreHeight, 7.5, 230, 150, 3, white);
+  for (const [x, w] of [[-46, 112], [65, 72]]) {
+    box(g, x, centreHeight, 9.5, w + 2, 114, 2, plateEdge);
+    box(g, x, centreHeight, 11, w, 112, 3, white);
+  }
+}
+
+// SensoWash D-Neo Compact (378 × 575 × 405): D-shaped body with flat vertical sides whose underside
+// sweeps from the floor-side rear up to the rounded front; closed flat lid and a full-width rear
+// washlet unit flush with the lid, with a fine seam and side button panel.
+function sensoWash(g: THREE.Group, W: number, P: number, seatTop: number, height: number) {
+  const unitD = 120, lidT = 14, lidTop = seatTop + lidT, rim = seatTop - 22, bottom = lidTop - height;
+  const prism = (w: number, d: number, z: number, y0: number, y1: number, e: number) =>
+    bowl(g, [[1, 1, z, y0, e], [w, d, z, y0, e], [w, d, z, y1, e], [1, 1, z, y1, e]]);
+  // Ceramic body: rear bottom low against the wall, underside rising in a curve to the front.
+  bowl(g, [
+    [1, 1, P * 0.17, bottom, 0.45],
+    [W * 0.9, P * 0.34, P * 0.17, bottom, 0.45],
+    [W * 0.94, P * 0.62, P * 0.31, bottom + 110, 0.45],
+    [W * 0.98, P * 0.88, P * 0.44, rim - 120, 0.48],
+    [W, P, P / 2, rim - 25, 0.5],
+    [W, P, P / 2, rim, 0.5],
+    [1, 1, P / 2, rim, 0.5],
+  ]);
+  // Seat ring (closed, so only its edge shows) and the flat lid over the front part.
+  prism(W - 4, P - 6, P / 2 + 1, rim, seatTop, 0.5);
+  prism(W - 2, P - unitD - 4, (unitD + P) / 2 + 1, seatTop, lidTop, 0.5);
+  // Rear washlet unit: full width, top flush with the lid, slightly rounded.
+  const unit = new THREE.Mesh(new RoundedBoxGeometry((W - 4) * M, (lidTop - rim + 4) * M, unitD * M, 3, 6 * M), ceramic);
+  unit.position.set(0, ((lidTop + rim - 4) / 2) * M, (unitD / 2) * M);
+  g.add(unit);
+  box(g, 0, lidTop - 1, unitD + 1, W - 30, 2, 2, plateEdge); // seam between unit and lid
+  box(g, W / 2 - 1, (lidTop + rim) / 2, unitD - 30, 2, 22, 30, plateEdge); // side buttons
+  box(g, 25, lidTop + 0.5, unitD / 2, 18, 1, 4, plateEdge); // logo
+}
+
+// Wall-hung Duravit D-Neo pans: the bathroom's D-Neo Rimless (370 × 540 × 400) and the
+// toilet room's SensoWash D-Neo Compact shower-toilet (378 × 575 × 405). Seat top 430 mm.
 function toilet(t: typeof sanitary.toilet | typeof sanitary.bathroomToilet) {
   const g = new THREE.Group();
   g.name = t.id;
@@ -217,65 +261,81 @@ function toilet(t: typeof sanitary.toilet | typeof sanitary.bathroomToilet) {
   cladding.map!.repeat.set(t.cisternWidth / 250, t.cisternHeight / 200);
   box(g, 0, t.cisternHeight / 2, -t.cisternDepth / 2, t.cisternWidth, t.cisternHeight, t.cisternDepth, cladding);
   box(g, 0, t.cisternHeight + 8, -t.cisternDepth / 2, t.cisternWidth + 4, 16, t.cisternDepth + 4, white);
-  bowl(g, [[270, 370, 240, 150, 0.65], [370, 540, 270, t.panTop, 0.6], [285, 390, 305, t.panTop - 7, 0.75], [135, 170, 310, 255, 1]]);
-  // Open-centred soft-close seat follows the D-Neo's softly squared outline.
-  bowl(g, [[372, 535, 270, 433, 0.6], [372, 535, 270, 453, 0.6], [280, 380, 307, 453, 0.75], [280, 380, 307, 433, 0.75], [280, 380, 307, 432, 0.75]]).geometry.setDrawRange(0, 64 * 6 * 4);
-  box(g, 0, 1000, 5, 234, 154, 8.5, plateEdge);
-  box(g, 0, 1000, 10, 230, 150, 3, white);
-  for (const [x, w] of [[-46, 112], [65, 72]]) {
-    box(g, x, 1000, 12, w + 2, 114, 2, plateEdge);
-    box(g, x, 1000, 14, w, 112, 3, white);
+  const W = t.width, P = t.projection, seat = 20, rim = t.panTop - seat, base = t.panTop - t.height;
+  if (t.washlet) {
+    sensoWash(g, W, P, t.panTop, t.height);
+    flushPlate(g, 1000);
+    return g;
   }
+  // Ceramic body: narrow at its underside, flaring to a softly squared rim; recessed bowl inside.
+  bowl(g, [
+    [W * 0.7, P * 0.62, P * 0.48, Math.max(base + 60, rim - 230), 0.7],
+    [W * 0.95, P * 0.97, P * 0.5, rim - 70, 0.55],
+    [W, P, P / 2, rim, 0.5],
+    [W - 80, P - 140, P / 2 + 30, rim - 6, 0.7],
+    [W * 0.36, P * 0.3, P / 2 + 45, rim - 170, 1],
+  ]);
+  // Flat soft-close seat following the pan outline, open in the middle.
+  bowl(g, [[W, P - 30, P / 2 + 10, rim + 1, 0.5], [W, P - 30, P / 2 + 10, t.panTop, 0.5], [W - 90, P - 160, P / 2 + 35, t.panTop, 0.7], [W - 90, P - 160, P / 2 + 35, rim + 1, 0.7], [W - 90, P - 160, P / 2 + 35, rim, 0.7]]).geometry.setDrawRange(0, 64 * 6 * 4);
+  // Lid stood up against the false wall, slightly tilted back.
+  const lid = new THREE.Mesh(new THREE.BoxGeometry((W - 10) * M, (P - 120) * M, 16 * M), ceramic);
+  lid.position.set(0, (t.panTop + (P - 120) / 2 - 8) * M, 40 * M);
+  lid.rotation.x = -0.12;
+  g.add(lid);
+  flushPlate(g, 1000);
   return g;
 }
 
-function basin(width: number, depth: number, top: number, small: boolean) {
+// Ideal Standard Tempo 37 × 21 cm hand basin with an Ideal Standard Connect Air cold tap in the
+// right-hand tap hole, chrome bottle trap with wall rosette, and a Schell Comfort angle valve.
+function handBasin(b: typeof sanitary.handbasin) {
   const g = new THREE.Group();
-  bowl(g, [[width - 65, depth - 55, depth / 2, top - 145, 0.5], [width, depth, depth / 2, top, 0.4], [width - (small ? 105 : 85), depth - 105, depth / 2 + 25, top - 7, 0.65], [width * 0.38, depth * 0.3, depth / 2 + 25, top - 115, 0.9]]);
-  cylinder(g, [0, top - 116, depth / 2 + 25], [0, top - 112, depth / 2 + 25], 18);
-  if (!small) box(g, 0, top - 38, 84, 24, 8, 3, dark);
-  const tapX = small ? -width / 2 + 48 : 0;
-  const tapZ = small ? depth / 2 : 55;
-  cylinder(g, [tapX, top, tapZ], [tapX, top + 105, tapZ], 18);
-  box(g, tapX, top + 95, tapZ + 38, 36, 25, 95, chrome);
-  box(g, tapX, top + 131, tapZ + 15, 22, 9, 76, chrome);
-  cylinder(g, [0, top - 120, depth / 2 + 25], [0, top - 285, depth / 2 + 25], 16);
-  cylinder(g, [0, top - 285, depth / 2 + 25], [0, top - 285, 0], 16);
-  cylinder(g, [0, top - 320, depth / 2 + 25], [0, top - 245, depth / 2 + 25], 31);
-  cylinder(g, [0, top - 285, 0], [0, top - 285, 10], 37);
+  const { width: w, projection: d, top } = b;
+  const bowlX = -35, drainZ = d / 2 + 10, drainY = top - 95;
+  bowl(g, [
+    [w - 50, d - 40, d / 2, top - 130, 0.5],
+    [w, d, d / 2, top, 0.35],
+    [w - 160, d - 55, d / 2 + 8, top - 5, 0.5, bowlX],
+    [w * 0.4, d * 0.4, drainZ, drainY, 0.85, bowlX],
+  ]);
+  cylinder(g, [bowlX, drainY - 2, drainZ], [bowlX, drainY + 1, drainZ], 14);
+  // Connect Air: slim body 126 mm tall, spout reaching 115 mm with its outlet 85 mm above the deck.
+  const tapX = w / 2 - 60, tapZ = 40;
+  cylinder(g, [tapX, top, tapZ], [tapX, top + 6, tapZ], 22);
+  cylinder(g, [tapX, top + 6, tapZ], [tapX, top + 112, tapZ], 13);
+  cylinder(g, [tapX, top + 100, tapZ], [tapX, top + 100, tapZ + 115], 8);
+  cylinder(g, [tapX, top + 100, tapZ + 112], [tapX, top + 85, tapZ + 112], 8);
+  box(g, tapX, top + 120, tapZ - 8, 8, 12, 40, chrome);
+  // Bottle trap: tailpipe, chrome cup, horizontal wall pipe and round rosette.
+  const trapY = top - 290;
+  cylinder(g, [bowlX, drainY - 2, drainZ], [bowlX, trapY + 40, drainZ], 16);
+  cylinder(g, [bowlX, trapY - 45, drainZ], [bowlX, trapY + 40, drainZ], 30);
+  cylinder(g, [bowlX, trapY + 15, drainZ], [bowlX, trapY + 15, 4], 16);
+  cylinder(g, [bowlX, trapY + 15, 0], [bowlX, trapY + 15, 8], 34);
+  // Angle valve below the basin with a braided hose up to the tap.
+  const valveY = top - 330, valveX = tapX;
+  cylinder(g, [valveX, valveY, 0], [valveX, valveY, 6], 26);
+  cylinder(g, [valveX, valveY, 6], [valveX, valveY, 45], 10);
+  cylinder(g, [valveX, valveY, 45], [valveX, valveY + 30, 45], 10);
+  cylinder(g, [valveX - 10, valveY, 45], [valveX - 35, valveY, 45], 6);
+  cylinder(g, [valveX - 35, valveY - 9, 45], [valveX - 35, valveY + 9, 45], 9);
+  tube(g, [[valveX, valveY + 30, 45], [valveX, top - 140, 45], [tapX, top - 20, tapZ]], 4);
   return g;
 }
 
-function shower() {
-  const s = sanitary.shower;
-  const g = new THREE.Group();
-  g.name = s.id;
-  // A shallow visual recess, flush with the structural floor and below the tiled floor.
-  const showerTile = tileMaterial(true);
-  showerTile.map!.repeat.set((s.x1 - s.x0) / 300, (s.y1 - s.y0) / 300);
-  box(g, (s.x0 + s.x1) / 2, 0, (s.y0 + s.y1) / 2, s.x1 - s.x0, 2, s.y1 - s.y0, showerTile);
-  box(g, s.x1 - 80, 3, 465, s.drainWidth, 4, s.drainLength, chrome);
-  for (let i = 0; i < 32; i++) box(g, s.x1 - 80, 5.2, 127 + i * 21, 62, 1, 5, dark);
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xe4f6f8, roughness: 0.03, transparent: true, opacity: 0.13, metalness: 0, depthWrite: false });
-  glass.userData.noShadow = true;
-  // Fixed to the right-hand wall beside the drain and fittings; entry is from the open left side.
-  box(g, s.x1 - s.screenWidth / 2, s.screenHeight / 2, s.y1, s.screenWidth, s.screenHeight, 8, glass);
-  for (const h of [250, 1750]) box(g, s.x1 - 12, h, s.y1, 24, 38, 22, chrome);
-  cylinder(g, [s.x1 - 760, 1950, s.y1], [s.x1 - 760, 1950, s.y0], 7);
-  const fitting = new THREE.Group();
-  fitting.position.set(s.x1 * M, 0, 465 * M);
-  fitting.rotation.y = -Math.PI / 2;
-  cylinder(fitting, [-150, s.mixerHeight, 70], [150, s.mixerHeight, 70], 21);
-  for (const x of [-75, 75]) cylinder(fitting, [x, s.mixerHeight, 0], [x, s.mixerHeight, 70], 24);
-  cylinder(fitting, [0, 1250, 55], [0, 2150, 55], 11);
-  for (const h of [1250, 2150]) cylinder(fitting, [0, h, 0], [0, h, 55], 20);
-  box(fitting, 0, 1910, 64, 35, 65, 36, chrome);
-  tube(fitting, [[0, 1100, 90], [-120, 770, 110], [-200, 1250, 120], [-35, 1870, 100]], 8);
-  cylinder(fitting, [-35, 1870, 100], [-35, 2020, 130], 15);
-  cylinder(fitting, [-35, 2035, 125], [-35, 2035, 145], 55);
-  cylinder(fitting, [-35, 2035, 146], [-35, 2035, 148], 50, white);
-  g.add(fitting);
-  return g;
+// Hansgrohe Logis 100 CoolStart: SoftCube single-lever body, 163 mm tall, spout outlet
+// 93 mm above the deck reaching 108 mm; no pop-up rod behind it.
+function logisTap(g: THREE.Group, top: number, z: number) {
+  const body = new THREE.Mesh(new RoundedBoxGeometry(46 * M, 140 * M, 52 * M, 3, 10 * M), chrome);
+  body.position.set(0, (top + 70) * M, z * M);
+  g.add(body);
+  const spout = new THREE.Mesh(new RoundedBoxGeometry(38 * M, 26 * M, 90 * M, 3, 9 * M), chrome);
+  spout.position.set(0, (top + 106) * M, (z + 63) * M);
+  g.add(spout);
+  cylinder(g, [0, top + 92, z + 96], [0, top + 94, z + 96], 10, dark);
+  const lever = new THREE.Mesh(new RoundedBoxGeometry(22 * M, 18 * M, 62 * M, 3, 6 * M), chrome);
+  lever.position.set(0, (top + 152) * M, (z - 6) * M);
+  g.add(lever);
 }
 
 // Vanity unit: wall-hung cabinet (800×440×550 mm) with the Ideal Standard Tesi 80 cm basin (OBJ).
@@ -304,10 +364,8 @@ function vanityBasin(b: typeof sanitary.basin) {
   cylinder(g, [0, b.top - 285, b.projection / 2 + 25], [0, b.top - 285, 0], 16);
   cylinder(g, [0, b.top - 320, b.projection / 2 + 25], [0, b.top - 245, b.projection / 2 + 25], 31);
   cylinder(g, [0, b.top - 285, 0], [0, b.top - 285, 10], 37);
-  // Tap.
-  cylinder(g, [0, b.top, 55], [0, b.top + 105, 55], 18);
-  box(g, 0, b.top + 95, 55 + 38, 36, 25, 95, chrome);
-  box(g, 0, b.top + 131, 55 + 15, 22, 9, 76, chrome);
+  // Tap: Hansgrohe Logis 100 CoolStart.
+  logisTap(g, b.top, 55);
   box(g, 0, b.top - 38, 84, 24, 8, 3, dark);
   // Load the ceramic basin model asynchronously; falls back gracefully if the fetch fails.
   void new OBJLoader().loadAsync('/models/basin_tesi.obj').then(obj => {
@@ -317,6 +375,89 @@ function vanityBasin(b: typeof sanitary.basin) {
     obj.scale.setScalar(M);
     g.add(obj);
   });
+  return g;
+}
+
+// Hansgrohe Activera S Showerpipe 240: horizontal thermostat at 1200 mm, chrome riser with a
+// Ø240 overhead shower on an arm, and a hand shower on a slider with its hose.
+function showerPipe(g: THREE.Group, mixerHeight: number, headDiameter: number) {
+  cylinder(g, [-160, mixerHeight, 75], [160, mixerHeight, 75], 26);
+  for (const x of [-170, 170]) cylinder(g, [x - 10 * Math.sign(x), mixerHeight, 75], [x + 12 * Math.sign(x), mixerHeight, 75], 29);
+  for (const x of [-75, 75]) cylinder(g, [x, mixerHeight, 0], [x, mixerHeight, 75], 12);
+  for (const x of [-75, 75]) cylinder(g, [x, mixerHeight, 0], [x, mixerHeight, 4], 30);
+  const riserZ = 50, top = 2200;
+  cylinder(g, [0, mixerHeight + 25, riserZ], [0, top, riserZ], 11);
+  cylinder(g, [0, mixerHeight + 25, 75], [0, mixerHeight + 25, riserZ], 11);
+  cylinder(g, [0, top - 120, 0], [0, top - 120, riserZ], 18);
+  cylinder(g, [0, top - 120, 0], [0, top - 120, 4], 28);
+  tube(g, [[0, top, riserZ], [0, top + 18, riserZ + 30], [0, top + 18, riserZ + 380]], 10);
+  const r = headDiameter / 2, headZ = riserZ + 380;
+  cylinder(g, [0, top + 4, headZ], [0, top + 22, headZ], r);
+  cylinder(g, [0, top + 2, headZ], [0, top + 4, headZ], r - 6, white);
+  // Slider and hand shower.
+  box(g, 0, 1850, riserZ + 20, 40, 60, 40, chrome);
+  cylinder(g, [-5, 1850, riserZ + 40], [-30, 1720, riserZ + 75], 14);
+  cylinder(g, [-30, 1720, riserZ + 75], [-38, 1880, riserZ + 75], 14);
+  cylinder(g, [-38, 1880, riserZ + 60], [-42, 1900, riserZ + 110], 55);
+  cylinder(g, [-42, 1900, riserZ + 111], [-42, 1900, riserZ + 113], 48, white);
+  tube(g, [[-30, 1710, riserZ + 75], [-90, 1350, riserZ + 110], [-60, mixerHeight - 60, riserZ + 80], [0, mixerHeight - 30, 75]], 7);
+}
+
+function shower() {
+  const s = sanitary.shower;
+  const g = new THREE.Group();
+  g.name = s.id;
+  // A shallow visual recess, flush with the structural floor and below the tiled floor.
+  const showerTile = tileMaterial(true);
+  showerTile.map!.repeat.set((s.x1 - s.x0) / 300, (s.y1 - s.y0) / 300);
+  box(g, (s.x0 + s.x1) / 2, 0, (s.y0 + s.y1) / 2, s.x1 - s.x0, 2, s.y1 - s.y0, showerTile);
+  // Easy Drain Multi 70 cm: flush brushed-steel cover with a perforated pattern.
+  const drainY = 465;
+  box(g, s.x1 - 80, 1.5, drainY, s.drainWidth, 3, s.drainLength, brushed);
+  for (let row = 0; row < 30; row++) for (const dx of [-22, 0, 22]) {
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(4 * M, 4 * M, 1 * M, 10), dark);
+    hole.position.set((s.x1 - 80 + dx + (row % 2 ? 11 : 0)) * M, 3.2 * M, (drainY - s.drainLength / 2 + 25 + row * 22) * M);
+    g.add(hole);
+  }
+  // Royal fixed walk-in screen: frameless clear glass, two chrome wall clamps and a stabiliser bar.
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xe4f6f8, roughness: 0.03, transparent: true, opacity: 0.13, metalness: 0, depthWrite: false });
+  glass.userData.noShadow = true;
+  box(g, s.x1 - s.screenWidth / 2, s.screenHeight / 2 + 5, s.y1, s.screenWidth, s.screenHeight, 8, glass);
+  for (const h of [400, 1600]) {
+    box(g, s.x1 - 8, h, s.y1, 16, 50, 26, chrome);
+    box(g, s.x1 - 30, h, s.y1, 30, 40, 22, chrome);
+  }
+  const barX = s.x1 - s.screenWidth + 120, barH = s.screenHeight - 40;
+  cylinder(g, [barX, barH, s.y1], [barX, barH, s.y0], 9);
+  box(g, barX, barH, s.y1 - 10, 30, 30, 22, chrome);
+  cylinder(g, [barX, barH, s.y0], [barX, barH, s.y0 + 8], 22);
+  const fitting = new THREE.Group();
+  fitting.position.set(s.x1 * M, 0, drainY * M);
+  fitting.rotation.y = -Math.PI / 2;
+  showerPipe(fitting, s.mixerHeight, s.headDiameter);
+  g.add(fitting);
+  return g;
+}
+
+// Zehnder Zeta 160 × 60 towel radiator, RAL 9016 gloss white: groups of flat horizontal tubes
+// with wider gaps between the groups for hanging towels.
+function towelRadiator(r: typeof sanitary.radiator) {
+  const g = new THREE.Group();
+  g.name = r.id;
+  g.position.set(r.wallX * M, r.bottom * M, r.y * M);
+  g.rotation.y = Math.PI / 2;
+  const gloss = new THREE.MeshStandardMaterial({ color: 0xf6f6f1, roughness: 0.2 });
+  const z = 60, groups = [10, 9, 8, 7], pitch = 34, groupGap = 110;
+  const span = groups.reduce((a, n) => a + n * pitch, 0) + groupGap * (groups.length - 1);
+  for (const x of [-r.width / 2 + 15, r.width / 2 - 15]) box(g, x, r.height / 2, z, 30, r.height, 30, gloss);
+  let y = r.height - (r.height - span) / 2 - pitch / 2;
+  for (const n of groups) {
+    for (let i = 0; i < n; i++, y -= pitch) box(g, 0, y, z, r.width - 30, 24, 14, gloss);
+    y -= groupGap;
+  }
+  for (const x of [-r.width / 2 + 15, r.width / 2 - 15]) for (const h of [120, r.height - 120]) cylinder(g, [x, h, 0], [x, h, z - 15], 9, gloss);
+  cylinder(g, [-r.width / 2 + 15, -37, z], [-r.width / 2 + 15, 0, z], 9, chrome);
+  cylinder(g, [r.width / 2 - 15, -37, z], [r.width / 2 - 15, 0, z], 9, chrome);
   return g;
 }
 
@@ -429,21 +570,11 @@ export function buildSanitary(plan: Plan) {
       s.x1 - 500, (s.y0 + s.y1) / 2, plan.floorHeight,
       [[s.x1 - 500, 0, (s.y0 + s.y1) / 2]],
     ));
-    const r = sanitary.radiator, radiator = new THREE.Group();
-    radiator.name = r.id;
-    radiator.position.set(r.wallX * M, r.bottom * M, r.y * M);
-    radiator.rotation.y = Math.PI / 2;
-    for (const x of [-r.width / 2 + 18, r.width / 2 - 18]) cylinder(radiator, [x, 0, 65], [x, r.height, 65], 15, white);
-    for (let i = 0; i < 25; i++) {
-      if ([8, 9, 17, 18].includes(i)) continue;
-      cylinder(radiator, [-r.width / 2 + 18, 25 + i * 47, 65], [r.width / 2 - 18, 25 + i * 47, 65], 11, white);
-    }
-    box(radiator, r.width / 2 - 18, -45, 65, 42, 90, 45, white);
-    root.add(radiator);
+    root.add(towelRadiator(sanitary.radiator));
   }
   if (plan.rooms.some(r => r.id === 'toilet')) {
     root.add(toilet(sanitary.toilet));
-    const b = sanitary.handbasin, handbasin = basin(b.width, b.projection, b.top, true);
+    const b = sanitary.handbasin, handbasin = handBasin(b);
     handbasin.name = b.id;
     handbasin.position.set(b.x * M, 0, b.wallY * M);
     handbasin.rotation.y = Math.PI;

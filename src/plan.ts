@@ -287,3 +287,18 @@ export const windowStyle = {
   doorProfile: 60, // balcony door sash width, mm
   doorBottomRail: 90,
 };
+  // Bathroom and toilet fixtures (Homestudios quote 10012898, 2026-11-24).
+  { id: 'bathroom-wc', type: 'Wall-hung toilet', label: 'Duravit D-Neo Rimless', description: '45770900A1. White gloss ceramic, 370 × 540 × 400 mm, soft-close seat and lid. Hidden Durafix fixing, seat top 430 mm above the floor; cistern hidden in the false wall behind.', x: 5843, y: 1450, z: 470 },
+  { id: 'bathroom-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 1450, z: 1080 },
+  { id: 'bathroom-basin', type: 'Washbasin', label: 'Ideal Standard i.life A 84', description: '840 × 460 × 155 mm, white gloss ceramic, thin rim, one centre tap hole, overflow. Chrome push-to-open waste (Hansgrohe 50100000).', x: 6103, y: 2700, z: 855 },
+  { id: 'bathroom-tap', type: 'Basin tap', label: 'Hansgrohe Logis 100 CoolStart', description: '71103000, chrome, SoftCube shape, no pop-up rod. 163 mm tall, spout outlet 93 mm high, reach 108 mm.', x: 6278, y: 2530, z: 1030 },
+  { id: 'bathroom-vanity', type: 'Vanity unit', label: 'Ideal Standard 80 cm', description: 'Wall-hung, white gloss, 800 × 440 × 550 mm, two drawers.', x: 5873, y: 2530, z: 470 },
+  { id: 'bathroom-mirror', type: 'Mirror cabinet', label: 'LED mirror cabinet (placeholder)', description: '80 cm wide mirror cabinet with LED, to be bought separately. Shown here as an 800 mm placeholder.', x: 6170, y: 2530, z: 1700 },
+  { id: 'bathroom-showerpipe', type: 'Shower system', label: 'Hansgrohe Activera S Showerpipe 240', description: 'Chrome riser with a Ø240 mm overhead shower, horizontal thermostat (centre 1200 mm above the floor) and a hand shower on a slider.', x: 5909, y: 465, z: 1250 },
+  { id: 'bathroom-drain', type: 'Shower drain', label: 'Easy Drain Multi 70 cm', description: '700 × 98 mm channel drain, brushed stainless perforated cover flush with the floor. Walk-in shower floor falls towards it.', x: 5904, y: 465, z: 20 },
+  { id: 'bathroom-screen', type: 'Shower screen', label: 'Royal walk-in RD.12.01.09', description: 'Fixed frameless clear glass, 900 mm wide (2000 mm high assumed), Royal-clear anti-limescale coating. Two chrome wall clamps and a chrome stabiliser bar.', x: 5534, y: 915, z: 1450 },
+  { id: 'bathroom-radiator', type: 'Towel radiator', label: 'Zehnder Zeta 160 × 60', description: 'White gloss (RAL 9016), 600 × 1600 mm (1674 mm with connections). Flat horizontal tubes in groups with towel gaps. Top about 2000 mm above the floor.', x: 4500, y: 2530, z: 1300 },
+  { id: 'toilet-wc', type: 'Shower toilet', label: 'Duravit SensoWash D-Neo Compact', description: 'Wall-hung shower toilet, white gloss ceramic, 378 × 575 × 405 mm, with seat and lid. Seat top 430 mm above the floor; cistern hidden in the 1200 mm false wall.', x: 5825, y: 5293, z: 470 },
+  { id: 'toilet-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 5293, z: 1080 },
+  { id: 'toilet-handbasin', type: 'Hand basin', label: 'Ideal Standard Tempo 37 × 21', description: 'Small wall-hung hand basin, white gloss ceramic, tap hole on the right. Top 900 mm above the floor. Chrome bottle trap (Solar 207115) with wall rosette and a Schell Comfort angle valve below.', x: 5070, y: 5716, z: 900 },
+  { id: 'toilet-tap', type: 'Basin tap', label: 'Ideal Standard Connect Air', description: 'Cold-only pillar tap, chrome. 126 mm tall, spout reach 115 mm, outlet 85 mm above the basin.', x: 4910, y: 5781, z: 1030 },
