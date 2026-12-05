@@ -226,10 +226,10 @@ svg { min-width: 0; }
 .copy-camera { width: 100%; margin: 8px 0; padding: 6px 10px; cursor: pointer; }
 
 /* Virtual joystick — only shown on touch devices */
-.vjoy-base { display: none; position: absolute; left: 28px; bottom: 36px; z-index: 10; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.3); touch-action: none; }
-.vjoy-knob { position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.55); border: 2px solid rgba(255,255,255,0.8); transform: translate(0,0); margin: -28px 0 0 -28px; pointer-events: none; transition: transform 0.05s; }
+.vjoy-base { display: none; position: absolute; left: 24px; bottom: 40px; z-index: 10; width: clamp(140px, 28vw, 200px); height: clamp(140px, 28vw, 200px); border-radius: 50%; background: rgba(255,255,255,0.14); border: 2.5px solid rgba(255,255,255,0.35); touch-action: none; }
+.vjoy-knob { position: absolute; top: 50%; left: 50%; width: clamp(60px, 12vw, 86px); height: clamp(60px, 12vw, 86px); border-radius: 50%; background: rgba(255,255,255,0.6); border: 2px solid rgba(255,255,255,0.9); transform: translate(-50%, -50%); pointer-events: none; transition: transform 0.05s; }
 @media (pointer: coarse) {
   .vjoy-base { display: block; }
-  .viewer-time-toggle { width: 52px; height: 52px; font-size: 24px; right: 24px; bottom: 36px; }
-  .viewer-time-label { right: 84px; bottom: 48px; font-size: 15px; }
+  .viewer-time-toggle { width: 72px; height: 72px; font-size: 32px; right: 24px; bottom: 44px; }
+  .viewer-time-label { right: 108px; bottom: 60px; font-size: 16px; }
 }

@@ -39,7 +39,7 @@ function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const touchId = useRef<number | null>(null);
-  const BASE_R = 65; // radius of the outer ring (px), matches .vjoy-base width/2
+  const BASE_R = 70; // radius of the outer ring (px), approximate match for clamp(140px,28vw,200px)/2
 
   useEffect(() => {
     const base = baseRef.current;
@@ -59,7 +59,7 @@ function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number
       let dx = t.clientX - cx, dy = t.clientY - cy;
       const dist = Math.hypot(dx, dy);
       if (dist > BASE_R) { dx = dx / dist * BASE_R; dy = dy / dist * BASE_R; }
-      if (knobRef.current) { knobRef.current.style.transform = `translate(${dx}px,${dy}px)`; }
+      if (knobRef.current) { knobRef.current.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; }
       if (joystick.current) { joystick.current.fwd = -dy / BASE_R; joystick.current.strafe = dx / BASE_R; }
       e.preventDefault();
     };
@@ -67,7 +67,7 @@ function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number
       if (!Array.from(e.changedTouches).find(x => x.identifier === touchId.current)) return;
       touchId.current = null;
       if (joystick.current) { joystick.current.fwd = 0; joystick.current.strafe = 0; }
-      if (knobRef.current) knobRef.current.style.transform = 'translate(0,0)';
+      if (knobRef.current) knobRef.current.style.transform = 'translate(-50%, -50%)';
     };
     base.addEventListener('touchstart', onStart, { passive: false });
     window.addEventListener('touchmove', onMove, { passive: false });
