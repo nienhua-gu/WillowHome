@@ -386,7 +386,7 @@ export default function App() {
 
   const addFurniture = (kind: Furniture['kind']) => {
     const id = `${kind}-${Date.now().toString(36)}`;
-    const base = { table: [1600, 900, 750], sofa: [2200, 1500, 720], counter: [600, 1200, 900], island: [1000, 2000, 930], cabinet: [1200, 450, 550], box: [600, 600, 600], tall: [600, 600, 2590], chair: [550, 510, 760], stool: [430, 430, 900], bed: [1900, 1900, 1000], nightstand: [400, 350, 200], wardrobe: [2000, 600, 2360], shelf: [250, 2000, 40] }[kind];
+    const base = { table: [1600, 900, 750], sofa: [2200, 1500, 720], counter: [600, 1200, 900], island: [1000, 2000, 930], cabinet: [1200, 450, 550], box: [600, 600, 600], tall: [600, 600, 2590], chair: [550, 510, 760], stool: [430, 430, 900], bed: [1900, 1900, 1000], nightstand: [400, 350, 200], wardrobe: [2000, 600, 2360], shelf: [250, 2000, 40], sideboard: [1920, 430, 860] }[kind];
     setPlan(p => ({ ...p, furniture: [...p.furniture, { id, name: kind, kind, x: 3000, y: 10500, width: base[0], depth: base[1], height: base[2], rotation: 0, color: '#9a9a9a', ...(kind === 'nightstand' ? { elevation: 600 } : {}), ...(kind === 'sofa' ? { seatDepth: 900, chaiseWidth: 800, chaiseSide: 'left' as const } : {}) }] }));
     setSelectedId(id);
   };

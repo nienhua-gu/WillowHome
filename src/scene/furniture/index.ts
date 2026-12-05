@@ -6,7 +6,7 @@ import { barStool, chair } from './chair';
 import { cabinet, counter, fridge, kitchenIsland } from './kitchen';
 import { sofa } from './sofa';
 import { diningTable } from './table';
-import { bed, nightstand, wardrobe } from './bedroom';
+import { bed, nightstand, sideboard, wardrobe } from './bedroom';
 import { shelf } from './shelf';
 
 // One builder per furniture kind; each returns the piece in its local frame (mm footprint centred on the origin,
@@ -22,6 +22,7 @@ const builders: Partial<Record<Furniture['kind'], (f: Furniture) => THREE.Object
   cabinet,
   bed,
   nightstand,
+  sideboard,
   wardrobe,
   shelf,
 };

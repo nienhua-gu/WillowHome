@@ -100,7 +100,7 @@ export const defaultFurniture: Furniture[] = [
   ...kitchenFurniture,
   ...kitchenShelves,
   // Bedroom 1, centred on the bed against the wall opposite its foot (wall face y 3200).
-  { id: 'cabinet', name: 'cabinet', kind: 'cabinet', x: 1750, y: 2985, width: 1920, depth: 430, height: 550, rotation: 180, color: '#a07e5a' },
+  { id: 'cabinet', name: 'sideboard', kind: 'sideboard', x: 1750, y: 2985, width: 1920, depth: 430, height: 860, rotation: 180, color: '#f5f4f2' },
   ...bedroomFurniture,
 ];
 

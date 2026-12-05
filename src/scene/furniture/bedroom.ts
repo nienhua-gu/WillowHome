@@ -57,6 +57,88 @@ export function nightstand(f: Furniture) {
   return g;
 }
 
+// Scandinavian sideboard: white body, oak top + angled legs, 4-column layout.
+// Each column has a slim drawer (top) and a tall door (bottom), push-to-open circles.
+export function sideboard(f: Furniture) {
+  const { g, box, hw, hd, h } = parts(f);
+  const white = new THREE.MeshStandardMaterial({ color: 0xf5f4f2, roughness: 0.75 });
+  const oak   = new THREE.MeshStandardMaterial({ color: 0xc8a96e, roughness: 0.6 });
+  const gap   = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 1 });
+
+  const LEG_H = 160, TOP_T = 20, COLS = 4, FRONT = 3, GAP = 2;
+  const bodyZ0 = LEG_H, bodyZ1 = h - TOP_T;
+  const colW = (f.width - GAP * (COLS + 1)) / COLS;
+  const drawerH = (bodyZ1 - bodyZ0) * 0.28; // ~28 % drawer, 72 % door
+  const doorH   = bodyZ1 - bodyZ0 - drawerH - GAP;
+
+  // Body carcass
+  box('body', -hw, -hd, hw, hd, bodyZ0, bodyZ1, white, 2);
+
+  // Oak top
+  box('top', -hw, -hd, hw, hd, h - TOP_T, h, oak, 2);
+
+  // 4 column fronts: each has a drawer + door, separated by thin gap lines
+  for (let c = 0; c < COLS; c++) {
+    const x0 = -hw + GAP + c * (colW + GAP);
+    const x1 = x0 + colW;
+    const fy0 = hd - FRONT, fy1 = hd;
+
+    // Drawer front
+    const dz0 = bodyZ0 + GAP, dz1 = bodyZ0 + GAP + drawerH;
+    box(`drawer-${c}`, x0, fy0, x1, fy1, dz0, dz1, white, 1);
+    // Circular push handle on drawer
+    const hcx = (x0 + x1) / 2 * M, hcz = ((dz0 + dz1) / 2 + 15) * M, hcy = fy1 * M;
+    const hgeo = new THREE.CylinderGeometry(10 * M, 10 * M, FRONT * M, 20);
+    const hm = new THREE.Mesh(hgeo, gap);
+    hm.name = `handle-d-${c}`;
+    hm.rotation.x = Math.PI / 2;
+    hm.position.set(hcx, hcz, hcy);
+    g.add(hm);
+
+    // Gap line between drawer and door
+    box(`gap-${c}`, x0, fy0, x1, fy1, dz1, dz1 + GAP, gap);
+
+    // Door front
+    const oz0 = dz1 + GAP, oz1 = oz0 + doorH;
+    box(`door-${c}`, x0, fy0, x1, fy1, oz0, oz1, white, 1);
+    // Circular push handle on door
+    const hcz2 = ((oz0 + oz1) / 2 - 20) * M;
+    const hm2 = new THREE.Mesh(hgeo.clone(), gap);
+    hm2.name = `handle-o-${c}`;
+    hm2.rotation.x = Math.PI / 2;
+    hm2.position.set(hcx, hcz2, hcy);
+    g.add(hm2);
+  }
+
+  // Angled oak legs: 4 corners + 2 centre, 32 mm square, splay outward 8°
+  const legMat = oak;
+  const legR = 16 * M, legH = LEG_H * M;
+  const splay = Math.sin(8 * Math.PI / 180) * LEG_H / 2;
+  const legPositions: [number, number][] = [
+    [-hw + 40, -hd + 40], [hw - 40, -hd + 40],
+    [-hw + 40,  hd - 40], [hw - 40,  hd - 40],
+    [0, -hd + 40], [0, hd - 40],
+  ];
+  const splayX = [-1, 1, -1, 1, 0, 0];
+  const splayY = [-1, -1, 1, 1, -1, 1];
+  for (let i = 0; i < legPositions.length; i++) {
+    const [lx, ly] = legPositions[i];
+    const geo = new THREE.BoxGeometry(legR, legH, legR);
+    const leg = new THREE.Mesh(geo, legMat);
+    leg.name = `leg-${i}`;
+    leg.castShadow = leg.receiveShadow = true;
+    leg.position.set(
+      (lx + splayX[i] * splay) * M,
+      LEG_H / 2 * M,
+      (ly + splayY[i] * splay) * M,
+    );
+    leg.rotation.set(splayY[i] * 0.14, 0, -splayX[i] * 0.14);
+    g.add(leg);
+  }
+
+  return g;
+}
+
 // PAX-like 100 cm frames and 50 cm hinged doors, facing local +y.
 export function wardrobe(f: Furniture) {
   const { g, box, main, shade, hw, hd, h } = parts(f);
