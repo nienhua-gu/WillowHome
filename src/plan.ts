@@ -103,11 +103,11 @@ const STANDARD_OUTLET_HEIGHT = 300;
 const KITCHEN_OUTLET_HEIGHT = 1250;
 const raw: F[] = [
   // ceiling light points (⊠, letter = switch group)
-  ['l-sk1', 'light', 2154, 1593, 2600, 0, 'j'],
+  ['l-sk1', 'lightCap', 2154, 1593, 2600, 0, 'j'], // capped – replaced by LED cove
   ['l-bad', 'lightCap', 5334, 1600, 2600, 0, 'k'], // replaced by bathroomSpotlight 3-spot fixture
   ['l-shower', 'lightCap', 5484, 465, 2600, 0, 'k'], // shower single-spot downlight
-  ['l-sk2', 'light', 1525, 4598, 2600, 0, 'i'],
-  ['l-sk3', 'light', 1525, 7045, 2600, 0, 'h'],
+  ['l-sk2', 'lightCap', 1525, 4598, 2600, 0, 'i'], // capped – replaced by LED cove
+  ['l-sk3', 'lightCap', 1525, 7045, 2600, 0, 'h'], // capped – replaced by LED cove
 
   ['l-berging', 'light', 5350, 8002, 2600, 0, 'c'],
   ['l-woon-e', 'lightCap', 1614, 9395, 2600, 0, 'e'], // living-room light point capped after moving the pendant to dining
@@ -342,10 +342,13 @@ export const wallScrolls: import('./types').WallScroll[] = [-300, 300].map((dx, 
 // The projection screen was replaced by a real TV (see the 'tv' in furniture.ts); the list stays for the renderers.
 export const projectionScreens: ProjectionScreen[] = [];
 
-// 20 mm, 45-degree LED profile along the living-room facade ceiling/wall corner, above the windows and balcony door.
-export const ceilingLedCoves: CeilingLedCove[] = [{
-  id: 'led-cove-woon-facade', wallX: 0, startY: 8196, endY: 12990, size: 20,
-}];
+// 20 mm, 45-degree LED profile along the facade ceiling/wall corner in each room.
+export const ceilingLedCoves: CeilingLedCove[] = [
+  { id: 'led-cove-woon-facade', wallX: 0, startY: 8196, endY: 12990, size: 20 },
+  { id: 'led-cove-sk1-facade',  wallX: 0, startY: 0,    endY: 3200,  size: 20 },
+  { id: 'led-cove-sk2-facade',  wallX: 0, startY: 3300, endY: 5895,  size: 20 },
+  { id: 'led-cove-sk3-facade',  wallX: 0, startY: 5994, endY: 8096,  size: 20 },
+];
 
 // Placement of ref/underlay.png (the original drawing) in plan millimetres.
 export const underlay = { href: '/underlay.png', x: -4017.4, y: -990.6, width: 11465.3, height: 14993.3 };

@@ -11,7 +11,7 @@ import { M, enableShadows, unitElevation } from './scene/core';
 import { buildFurniture, furnitureSegments } from './scene/furniture/index';
 import { type Daylight, fitSunAround, solarPosition, sunDirection } from './scene/lighting';
 import { setNightLights } from './scene/site/facade';
-import { loadNeighbourGlbs, setGlbNightLights } from './scene/site/neighboursGlb';
+import { glbAnchors, loadNeighbourGlbs, setGlbNightLights } from './scene/site/neighboursGlb';
 import GlbDebugPanel from './scene/site/GlbDebugPanel';
 import { buildSite } from './scene/site/index';
 import { type Door, type DoorMode, buildScene, collide, collisionSegments, doorSegments, setCeilingLights, cullLights } from './scene/unit';
@@ -27,6 +27,8 @@ type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player
 
 // Shadows and point/spot lights only exist within this distance of the camera (metres).
 const SHADOW_RANGE = 50, LIGHT_RANGE = 50;
+// GLB buildings/site beyond this distance (metres) are hidden; campus radius is ~200 m.
+const GLB_CULL_DIST = 180;
 
 export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, chrome = true }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -205,7 +207,9 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
       frames++;
       last = now;
       if (now - lastScale > 1000) {
-        const next = frameMs > 22 ? Math.max(0.75, ratio - 0.25) : frameMs < 15 ? Math.min(maxRatio, ratio + 0.25) : ratio;
+        // In neighbourhood mode cap pixel ratio at 1.0 to ease GPU pressure from the large campus scene.
+        const cap = state.current.mode === 'neighbourhood' ? Math.min(maxRatio, 1.0) : maxRatio;
+        const next = frameMs > 22 ? Math.max(0.75, ratio - 0.25) : frameMs < 15 ? Math.min(cap, ratio + 0.25) : Math.min(cap, ratio);
         if (next !== ratio) { ratio = next; resize(); }
         if (fpsRef.current) fpsRef.current.textContent = `${Math.round((frames * 1000) / (now - lastScale))} fps · ${ratio.toFixed(2)}x`;
         frames = 0;
@@ -248,10 +252,15 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         camera.rotation.set(s.pitch, p.yaw, 0);
       }
       sky.position.copy(camera.position);
-      // Every 300 ms: switch off lights beyond LIGHT_RANGE and re-aim the shadow area once the camera has moved 12 m.
+      // Every 300 ms: switch off lights beyond LIGHT_RANGE, cull distant GLB buildings, re-aim shadow area.
       if (now - lastCull > 300 && sceneRef.current) {
         lastCull = now;
         cullLights(sceneRef.current.unitRoot, camera.position, LIGHT_RANGE);
+        // Hide GLB groups whose anchor is more than GLB_CULL_DIST away; works in both room and neighbourhood mode.
+        const cx = camera.position.x, cz = camera.position.z;
+        for (const a of glbAnchors) {
+          a.group.visible = Math.hypot(cx - a.x, cz - a.z) < GLB_CULL_DIST;
+        }
         const cp = camera.position, lf = lastFit.current;
         if (Math.hypot(cp.x - lf.x, cp.z - lf.z) > 12 || Math.abs(cp.y - lf.y) > 12) {
           fitSunAround(sceneRef.current.sun, sunDir.current, cp, SHADOW_RANGE);

@@ -36,7 +36,9 @@ const introCamera = (T: number): FlyCamera => (T < ACT2_AT ? shot(ACT1, T) : sho
 const introHour = (T: number) => T < ACT2_AT
   ? 5.0 + 4.5 * Math.min(1, T / ACT1.len)
   : 12.0 + 4.0 * ease((T - ACT2_AT) / ACT2.len);
-const ROOM_HOUR = 23; // an hour after the summer-solstice sunset (~22:00): deep dusk, lights on
+const HOUR_DAY = 16;  // late afternoon
+const HOUR_NIGHT = 23; // deep dusk, lights on
+const ROOM_HOUR = HOUR_NIGHT;
 
 const SOLSTICE = `${new Date().getFullYear()}-06-21`;
 const todayDaylight = (hour: number): Daylight => ({ date: SOLSTICE, hour });
@@ -44,10 +46,12 @@ const todayDaylight = (hour: number): Daylight => ({ date: SOLSTICE, hour });
 
 export default function Viewer() {
   // All doors start open; clicking a door in the 3D view opens or closes it.
+  const CLOSED_BY_DEFAULT = new Set(['d-voordeur', 'd-toilet', 'd-mk', 'd-ik', 'd-berging']);
   const [doorModes, setDoorModes] = useState<Record<string, DoorMode>>(() => Object.fromEntries(
-    defaultPlan.openings.filter(o => o.kind !== 'window').map(o => [o.id, 'open']),
+    defaultPlan.openings.filter(o => o.kind !== 'window').map(o => [o.id, CLOSED_BY_DEFAULT.has(o.id) ? 'closed' : 'open']),
   ));
-  const toggleDoor = (id: string) => setDoorModes(m => ({ ...m, [id]: (m[id] ?? 'open') === 'closed' ? 'open' : 'closed' }));
+  const LOCKED_CLOSED = new Set(['d-voordeur']);
+  const toggleDoor = (id: string) => { if (LOCKED_CLOSED.has(id)) return; setDoorModes(m => ({ ...m, [id]: (m[id] ?? 'open') === 'closed' ? 'open' : 'closed' })); };
   const [player, setPlayer] = useState<Player>(START_PLAYER);
   const flyRef = useRef<FlyCamera>(START_FLY);
   const teleportSeq = useRef(0);
@@ -56,6 +60,9 @@ export default function Viewer() {
   const [veil, setVeil] = useState(true); // black cover, fades in and out between shots
   const [hour, setHour] = useState(introHour(0));
   const [title, setTitle] = useState<0 | 1 | 2>(0);
+  const [timeOfDay, setTimeOfDay] = useState<'day' | 'night'>('night');
+  const [timeLabel, setTimeLabel] = useState<string | null>(null);
+  const timeLabelTimer = useRef<number>(0);
 
   useEffect(() => {
     const timers: number[] = [];
@@ -70,7 +77,8 @@ export default function Viewer() {
       timers.push(window.setTimeout(() => {
         cancelAnimationFrame(raf);
         script.current = null;
-        setHour(ROOM_HOUR);
+        setHour(HOUR_NIGHT);
+        setTimeOfDay('night');
         setPhase('room');
         setVeil(false);
       }, 1300));
@@ -102,6 +110,14 @@ export default function Viewer() {
   }, []);
 
   const intro = phase === 'intro';
+  const toggleTime = () => setTimeOfDay(t => {
+    const next = t === 'night' ? 'day' : 'night';
+    setHour(next === 'day' ? HOUR_DAY : HOUR_NIGHT);
+    setTimeLabel(next === 'day' ? 'Summer · 4pm' : 'Summer · 11pm');
+    clearTimeout(timeLabelTimer.current);
+    timeLabelTimer.current = window.setTimeout(() => setTimeLabel(null), 2500);
+    return next;
+  });
 
   return (
     <div className="viewer-root" style={{ position: 'fixed', inset: 0, display: 'flex', background: '#000', overflow: 'hidden' }}>
@@ -114,7 +130,7 @@ export default function Viewer() {
         teleportSeq={teleportSeq.current}
         showFurniture
         highQuality
-        lightsOn={!intro}
+        lightsOn={intro ? false : timeOfDay === 'night'}
         fov={intro ? 80 : 85}
         aoSamples={16}
         daylight={todayDaylight(hour)}
@@ -131,6 +147,12 @@ export default function Viewer() {
       <div className={`intro-title intro-title--big${title === 1 ? ' on' : ''}`}>Diemen, the Netherlands</div>
       <div className={`intro-title intro-title--willow${title === 2 ? ' on' : ''}`}>Willow III</div>
       {intro && <button className="intro-skip" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))}>Skip</button>}
+      {!intro && (
+        <button className="viewer-time-toggle" onClick={toggleTime} title={timeOfDay === 'night' ? 'Switch to day' : 'Switch to night'}>
+          {timeOfDay === 'night' ? '☾' : '☀'}
+        </button>
+      )}
+      <div className={`viewer-time-label${timeLabel ? ' on' : ''}`}>{timeLabel ?? ''}</div>
       <div className={`intro-veil${veil ? ' on' : ''}`} />
     </div>
   );

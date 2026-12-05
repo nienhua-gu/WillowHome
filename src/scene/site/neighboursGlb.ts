@@ -111,6 +111,9 @@ function registerRoomMaterials(scene: THREE.Object3D) {
 // Site GLB anchor: GPS [4.961564333, 52.326499344] → plan (-131741, -11342) mm
 const SITE_ANCHOR = { xMm: -131741, yMm: -11342 };
 
+// Anchor position (metres) for each loaded GLB group, for distance culling.
+export const glbAnchors: { group: THREE.Group; x: number; z: number }[] = [];
+
 export function loadNeighbourGlbs(parent: THREE.Group): () => void {
   const added: THREE.Group[] = [];
   const l = getLoader();
@@ -123,7 +126,7 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
     g.traverse(o => { if (o instanceof THREE.Mesh) o.receiveShadow = true; });
     parent.add(g);
     added.push(g);
-
+    glbAnchors.push({ group: g, x: SITE_ANCHOR.xMm * M, z: SITE_ANCHOR.yMm * M });
   }, undefined, (err) => console.warn('GLB site: failed to load', err));
 
   const load = (siteId: string, glbName: string) => {
@@ -147,6 +150,7 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
         debugGroups.set(siteId, g);
         parent.add(g);
         added.push(g);
+        glbAnchors.push({ group: g, x: a.xMm * M, z: a.yMm * M });
       },
       undefined,
       (err) => console.warn(`GLB ${glbName}: failed to load`, err),
@@ -159,6 +163,10 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
 
   return () => {
     added.forEach(g => parent.remove(g));
-    added.forEach(g => debugGroups.forEach((dg, id) => { if (dg === g) debugGroups.delete(id); }));
+    added.forEach(g => {
+      debugGroups.forEach((dg, id) => { if (dg === g) debugGroups.delete(id); });
+      const i = glbAnchors.findIndex(a => a.group === g);
+      if (i !== -1) glbAnchors.splice(i, 1);
+    });
   };
 }
