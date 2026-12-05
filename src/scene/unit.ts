@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ceilingLedCoves, pendantRails, pendants, projectionScreens, trackLights, windowStyle } from '../plan';
+import { ceilingLedCoves, pendantRails, pendants, projectionScreens, trackLights, wallArts, windowStyle } from '../plan';
 import type { Fixture, FixtureKind, Plan, Wall } from '../types';
 import { M, RADIUS, type Seg, inside, unitElevation, wallFrame } from './core';
 import { buildCo2ControllerModel, buildNetworkOutletModel, buildSocketModel, buildSwitchModel, buildThermostatModel } from './electrical';
@@ -8,6 +8,7 @@ import { buildCeilingLedCove } from './ceilingLedCove';
 import { buildPendant } from './pendant';
 import { buildPendantRail } from './pendantRail';
 import { buildProjectionScreen } from './projectionScreen';
+import { buildWallArt } from './wallArt';
 import { buildCeilingSpotFixture, buildTrackLight } from './trackLights';
 import { buildVentModel } from './ventilation';
 import { buildSanitary, sanitarySegments } from './sanitary';
@@ -483,6 +484,7 @@ export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImag
   for (const p of pendants) g.add(buildPendant(p, H));
   for (const p of pendantRails) g.add(buildPendantRail(p, H));
   for (const s of projectionScreens) g.add(buildProjectionScreen(s));
+  for (const a of wallArts) g.add(buildWallArt(a));
   for (const c of ceilingLedCoves) g.add(buildCeilingLedCove(c, H));
   // Hallway single-spot downlights
   g.add(buildCeilingSpotFixture(4711, 3976, H, [[4711, 0, 3976]]));

@@ -92,6 +92,21 @@ export type PendantRail = {
   dimmer: number; // normalized output, from 0 to 1
 };
 
+// Framed painting hung on a wall. x/wallY are plan coordinates (mm); facing is +1 when the
+// wall faces toward larger plan-y values (top walls) or -1 for bottom walls.
+export type WallArt = {
+  id: string;
+  x: number;
+  wallY: number;
+  facing: 1 | -1;
+  width: number;
+  height: number;
+  bottom: number; // height of painting bottom above floor, mm
+  imageUrl: string;
+  frameColor?: number; // hex; defaults to black
+  frameThickness?: number; // mm; defaults to 40
+};
+
 // Wall-mounted projection screen, positioned by its plan centre and image bottom.
 export type ProjectionScreen = {
   id: string;

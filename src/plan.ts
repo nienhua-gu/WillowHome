@@ -217,6 +217,14 @@ export const pendantRails: PendantRail[] = [{
   bottom: 1600, globeDiameter: 180, dimmer: 0.8,
 }];
 
+// Cornflowers print (M. Möllard), 700 × 1000 mm canvas in a 40 mm black frame, hung on the
+// bottom party wall (inner face y 12990) centred above the dining table.
+export const wallArts: import('./types').WallArt[] = [{
+  id: 'cornflowers', x: 1390, wallY: 12990, facing: -1,
+  width: 700, height: 1000, bottom: 950,
+  imageUrl: '/paintings/cornflowers.webp',
+}];
+
 // 75-inch 16:9 image (1660 × 934 mm) on the couch-facing wall, centred over the couch.
 // Estimated seated viewing distance: about 2.1 m.
 export const projectionScreens: ProjectionScreen[] = [{
