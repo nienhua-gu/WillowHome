@@ -358,7 +358,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     ref.renderer.shadowMap.needsUpdate = true;
     // Exposure: 0.4 in full daylight, 1.0 at night, 2-hour transition around sunrise/sunset.
     // At 52°N the sun travels ~15°/hr near the horizon, so 30° of elevation ≈ 2 hours.
-    ref.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, 0.4, THREE.MathUtils.smoothstep(elevation, 0, 30));
+    ref.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, 0.2, THREE.MathUtils.smoothstep(elevation, 0, 15));
   }, [mode, daylight.date, daylight.hour, highQuality]);
 
   useEffect(() => {
