@@ -33,7 +33,7 @@ function getLoader(): GLTFLoader {
 
 // GPS-derived anchor positions in plan mm (θ=+29.1°, ref elm_i).
 // sx/sz: flip factors confirmed visually via debug panel.
-type Anchor = { xMm: number; yMm: number; sx: number; sz: number };
+type Anchor = { xMm: number; yMm: number; sx: number; sz: number; dyMm?: number };
 const ANCHORS: Record<string, Anchor> = {
   'elm-i':     { xMm: -132280, yMm:  -10908, sx:  1, sz:  1 },
   'elm-ii':    { xMm: -132280, yMm:  -37771, sx:  1, sz:  1 },
@@ -42,13 +42,13 @@ const ANCHORS: Record<string, Anchor> = {
   'oak-west':  { xMm:  -74302, yMm:  -50528, sx:  1, sz:  1 },
   'hazel-i':   { xMm:  -56141, yMm:  -51877, sx:  1, sz:  1 },
   'hazel-ii':  { xMm:  -20016, yMm:  -39100, sx:  1, sz:  1 },
-  'hazel-iii': { xMm:     344, yMm:  -36318, sx: -1, sz:  1 },
+  'hazel-iii': { xMm:     644, yMm:  -39318, sx: -1, sz:  1 },
   'willow-i':  { xMm: -104291, yMm:   17214, sx:  1, sz:  1 },
-  'willow-ii': { xMm:  -65391, yMm:   -8358, sx:  1, sz: -1 },
+  'willow-ii': { xMm:  -65391, yMm:   -8358, sx:  1, sz:  1, dyMm: 1300 },
 };
 
 // --- Debug: live transform adjustment ---
-export type GlbDebugState = { sx: number; sz: number; dx: number; dz: number };
+export type GlbDebugState = { sx: number; sz: number; dx: number; dy: number; dz: number };
 
 const debugGroups = new Map<string, THREE.Group>();
 const debugAnchors = new Map<string, Anchor>();
@@ -59,7 +59,7 @@ function applyDebugState(siteId: string) {
   const a = debugAnchors.get(siteId);
   const s = debugState.get(siteId);
   if (!g || !a || !s) return;
-  g.position.set((a.xMm + s.dx) * M, 0, (a.yMm + s.dz) * M);
+  g.position.set((a.xMm + s.dx) * M, s.dy * M, (a.yMm + s.dz) * M);
   g.scale.set(s.sx, 1, s.sz);
 }
 
@@ -108,14 +108,28 @@ function registerRoomMaterials(scene: THREE.Object3D) {
   });
 }
 
+// Site GLB anchor: GPS [4.961564333, 52.326499344] → plan (-131741, -11342) mm
+const SITE_ANCHOR = { xMm: -131741, yMm: -11342 };
+
 export function loadNeighbourGlbs(parent: THREE.Group): () => void {
   const added: THREE.Group[] = [];
   const l = getLoader();
 
+  // Site ground model (paths, trees, grass, canal)
+  l.load(`${BASE}site.glb`, (gltf) => {
+    const g = new THREE.Group();
+    g.position.set(SITE_ANCHOR.xMm * M, 0, SITE_ANCHOR.yMm * M);
+    g.add(gltf.scene);
+    g.traverse(o => { if (o instanceof THREE.Mesh) o.receiveShadow = true; });
+    parent.add(g);
+    added.push(g);
+
+  }, undefined, (err) => console.warn('GLB site: failed to load', err));
+
   const load = (siteId: string, glbName: string) => {
     const a = ANCHORS[siteId];
     if (!a) return;
-    const state: GlbDebugState = { sx: a.sx, sz: a.sz, dx: 0, dz: 0 };
+    const state: GlbDebugState = { sx: a.sx, sz: a.sz, dx: 0, dy: a.dyMm ?? 0, dz: 0 };
     debugState.set(siteId, state);
     debugAnchors.set(siteId, a);
 
@@ -123,7 +137,7 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
       `${BASE}${glbName}.glb`,
       (gltf) => {
         const g = new THREE.Group();
-        g.position.set(a.xMm * M, 0, a.yMm * M);
+        g.position.set(a.xMm * M, (a.dyMm ?? 0) * M, a.yMm * M);
         g.scale.set(a.sx, 1, a.sz);
         g.add(gltf.scene);
         g.traverse(o => {

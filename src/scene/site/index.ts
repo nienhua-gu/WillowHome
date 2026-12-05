@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import type { Plan } from '../../types';
 import { campusBuildings } from './buildings';
-import { canalAndJetty } from './canal';
-import { bikeLaneMesh, embankment, lawnAndPaving } from './landscape';
+import { canalWater } from './canal';
+import { embankment, lawnAndPaving } from './landscape';
 import { campusTrees } from './trees';
 
-// Campus around the unit from the situatietekening: ground, paths and the raised road, the canal and jetty, the
-// buildings (Willow III in detail, neighbours as massing) and the trees.
+// Campus around the unit: ground, water, raised road embankment, buildings and trees.
+// Paths and jetty come from the site GLB (neighboursGlb loadNeighbourGlbs).
 export function buildSite(plan: Plan) {
   const g = new THREE.Group();
-  g.add(lawnAndPaving(), embankment(), bikeLaneMesh(), canalAndJetty(), campusBuildings(plan), campusTrees());
+  g.add(lawnAndPaving(), canalWater(), embankment(), campusBuildings(plan), campusTrees());
   return g;
 }

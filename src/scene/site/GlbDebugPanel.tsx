@@ -79,6 +79,9 @@ export default function GlbDebugPanel() {
       <Row label="nudge X (m)">
         <NudgeInput value={s.dx / 1000} onChange={v => patch({ dx: Math.round(v * 1000) })} />
       </Row>
+      <Row label="nudge Y (m)">
+        <NudgeInput value={s.dy / 1000} onChange={v => patch({ dy: Math.round(v * 1000) })} />
+      </Row>
       <Row label="nudge Z (m)">
         <NudgeInput value={s.dz / 1000} onChange={v => patch({ dz: Math.round(v * 1000) })} />
       </Row>
@@ -86,7 +89,7 @@ export default function GlbDebugPanel() {
       <div style={{ marginTop: 10, background: '#0d0d18', borderRadius: 4, padding: '6px 8px', fontSize: 11, lineHeight: 1.6 }}>
         <span style={{ color: '#888' }}>// {selected}</span><br />
         <span style={{ color: '#7ec8a0' }}>{anchorLine(selected, s)}</span>
-        {(s.dx || s.dz) ? <><br /><span style={{ color: '#f0a060' }}>// nudge dx:{s.dx}mm dz:{s.dz}mm</span></> : null}
+        {(s.dx || s.dy || s.dz) ? <><br /><span style={{ color: '#f0a060' }}>// nudge dx:{s.dx}mm dy:{s.dy}mm dz:{s.dz}mm</span></> : null}
       </div>
     </div>
   );
