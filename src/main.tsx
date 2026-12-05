@@ -4,7 +4,7 @@ import App from './App';
 import Viewer from './Viewer';
 import './styles.css';
 
-const isViewer = window.location.pathname === '/view';
+const isEditor = window.location.pathname === '/edit';
 createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>{isViewer ? <Viewer /> : <App />}</React.StrictMode>,
+  <React.StrictMode>{isEditor ? <App /> : <Viewer />}</React.StrictMode>,
 );
