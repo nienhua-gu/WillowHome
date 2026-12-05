@@ -61,7 +61,6 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     // The sun never moves, so the shadow map is only redrawn when something that casts shadows changes.
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    renderer.localClippingEnabled = true;
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xcfe3f5);

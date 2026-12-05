@@ -45,6 +45,22 @@ export function brickMaterial(tint = 0xffffff) {
   return new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.5, color: tint, roughness: 0.92 });
 }
 
+// Willow III facade material using the developer's brick texture.
+// The texture is loaded async; the material renders with the tint colour until it arrives.
+export function homeBrickMaterial() {
+  const { bump } = brickTextures();
+  const mat = new THREE.MeshStandardMaterial({ color: HOME_BRICK, bumpMap: bump, bumpScale: 1.2, roughness: 0.85 });
+  new THREE.TextureLoader().load('/models/green-gallery/willow_iii_brick.jpg', tex => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1 / BRICK_TILE.w, 1 / BRICK_TILE.h);
+    tex.anisotropy = 8;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    mat.map = tex;
+    mat.needsUpdate = true;
+  });
+  return mat;
+}
+
 // Planar texture coordinates in world metres so separately built pieces line up their brick courses:
 // walls use their horizontal run and height, flat faces use x/z. `matrix` maps the geometry into the frame
 // whose y is `y0` metres below world height.

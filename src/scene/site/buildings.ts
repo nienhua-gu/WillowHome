@@ -3,7 +3,7 @@ import { building } from '../../plan';
 import { type SiteBuilding, buildings, homeBalconies, homeBuildingId } from '../../siteData';
 import type { Plan, Pt } from '../../types';
 import { insetBox, unitBounds, unitElevation, wallFrame } from '../core';
-import { HOME_BRICK, brickMaterial } from '../materials';
+import { brickMaterial, homeBrickMaterial } from '../materials';
 import { balconies } from './balconies';
 import { BAY, PANE, type Place, climbers, facadeSlots, litRooms, windowBays, windowRhythm } from './facade';
 import { type Opening, shell } from './shell';
@@ -19,7 +19,7 @@ type Mats = { roof: THREE.Material; plaster: THREE.Material; slab: THREE.Materia
 function homeBuilding(b: SiteBuilding, plan: Plan, mats: Mats) {
   const g = new THREE.Group();
   const B = building, E = unitElevation();
-  const brick = brickMaterial(HOME_BRICK);
+  const brick = homeBrickMaterial();
   const u = unitBounds(plan);
   // The building's walls stop CLEAR mm short of the unit's walls (sides and above its ceiling): too little to see
   // from outside, but enough that no faces of the two models coincide and flicker.
