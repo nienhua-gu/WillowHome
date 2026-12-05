@@ -3,7 +3,7 @@ import { ceilingLedCoves, pendantRails, pendants, projectionScreens, trackLights
 import type { Fixture, FixtureKind, Plan, Wall } from '../types';
 import { M, RADIUS, type Seg, inside, unitElevation, wallFrame } from './core';
 import { buildCo2ControllerModel, buildNetworkOutletModel, buildSocketModel, buildSwitchModel, buildThermostatModel } from './electrical';
-import { HOME_BRICK, brickMaterial, brickify, plasterMaterial } from './materials';
+import { brickify, homeBrickMaterial, plasterMaterial } from './materials';
 import { buildCeilingLedCove } from './ceilingLedCove';
 import { buildPendant } from './pendant';
 import { buildPendantRail } from './pendantRail';
@@ -234,7 +234,7 @@ export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImag
   const doors: Door[] = [];
   const H = plan.floorHeight;
   const wallMat = { interior: plasterMaterial(0xf6f4ef), party: plasterMaterial(0xf0ede6), facade: plasterMaterial(0xf0ede6) };
-  const outerBrick = brickMaterial(HOME_BRICK);
+  const outerBrick = homeBrickMaterial();
   const cx = plan.walls.reduce((t, w) => t + w.a.x + w.b.x, 0) / (2 * plan.walls.length);
   const cy = plan.walls.reduce((t, w) => t + w.a.y + w.b.y, 0) / (2 * plan.walls.length);
   const segments = wallSegments(plan);
