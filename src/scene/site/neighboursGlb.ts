@@ -1,24 +1,32 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { M } from '../core';
+import { building, defaultPlan } from '../../plan';
+import { homeBuildingId } from '../../siteData';
+import { M, unitElevation } from '../core';
 
 const BASE = '/models/green-gallery/';
 
 const GLB_MAP: Record<string, string> = {
-  'elm-i':    'elm_i',
-  'elm-ii':   'elm_ii',
-  'elm-iii':  'elm_iii',
-  'elm-iv':   'elm_iv',
-  'hazel-ii': 'hazel_ii',
-  'hazel-iii':'hazel_iii',
-  'oak-west': 'oak',
-  'hazel-i':  'hazel_i',
-  'willow-i': 'willow_i',
-  'willow-ii':'willow_ii',
+  'elm-i':     'elm_i',
+  'elm-ii':    'elm_ii',
+  'elm-iii':   'elm_iii',
+  'elm-iv':    'elm_iv',
+  'hazel-ii':  'hazel_ii',
+  'hazel-iii': 'hazel_iii',
+  'oak-west':  'oak',
+  'hazel-i':   'hazel_i',
+  'willow-i':  'willow_i',
+  'willow-ii': 'willow_ii',
+  'willow-iii':'willow_iii',
 };
 
-export const GLB_BUILDING_IDS = new Set([...Object.keys(GLB_MAP), 'oak-centre']);
+// willow-iii excluded: homeBuilding() renders the user's floor slot;
+// the GLB is loaded separately with a clip plane cutting out that floor.
+export const GLB_BUILDING_IDS = new Set([
+  ...Object.keys(GLB_MAP).filter(id => id !== homeBuildingId),
+  'oak-centre',
+]);
 
 let loader: GLTFLoader | null = null;
 
@@ -43,8 +51,9 @@ const ANCHORS: Record<string, Anchor> = {
   'hazel-i':   { xMm:  -56141, yMm:  -51877, sx:  1, sz:  1 },
   'hazel-ii':  { xMm:  -20016, yMm:  -39100, sx:  1, sz:  1 },
   'hazel-iii': { xMm:     644, yMm:  -39318, sx: -1, sz:  1 },
-  'willow-i':  { xMm: -104291, yMm:   17214, sx:  1, sz:  1 },
-  'willow-ii': { xMm:  -65391, yMm:   -8358, sx:  1, sz:  1, dyMm: 1300 },
+  'willow-i':   { xMm: -104291, yMm:   17214, sx:  1, sz:  1 },
+  'willow-ii':  { xMm:  -65391, yMm:   -8358, sx:  1, sz:  1, dyMm: 1300 },
+  'willow-iii': { xMm:    -114, yMm:   19869, sx:  1, sz:  1 },
 };
 
 // --- Debug: live transform adjustment ---
@@ -126,12 +135,25 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
 
   }, undefined, (err) => console.warn('GLB site: failed to load', err));
 
+  // Clip planes that cut out the user's floor band from the home building GLB.
+  // clipIntersection=true clips where BOTH planes' negative-distance regions overlap,
+  // which is the band between floorBottom and floorCeil in world Y.
+  function makeFloorClipPlanes(dyM: number) {
+    const floorBottom = unitElevation() * M + dyM;
+    const floorCeil   = (unitElevation() + defaultPlan.floorHeight) * M + dyM;
+    return [
+      new THREE.Plane(new THREE.Vector3(0, -1, 0),  floorBottom),  // clips y > floorBottom
+      new THREE.Plane(new THREE.Vector3(0,  1, 0), -floorCeil),    // clips y < floorCeil
+    ];
+  }
+
   const load = (siteId: string, glbName: string) => {
     const a = ANCHORS[siteId];
     if (!a) return;
     const state: GlbDebugState = { sx: a.sx, sz: a.sz, dx: 0, dy: a.dyMm ?? 0, dz: 0 };
     debugState.set(siteId, state);
     debugAnchors.set(siteId, a);
+    const isHome = siteId === homeBuildingId;
 
     l.load(
       `${BASE}${glbName}.glb`,
@@ -141,7 +163,17 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
         g.scale.set(a.sx, 1, a.sz);
         g.add(gltf.scene);
         g.traverse(o => {
-          if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; }
+          if (!(o instanceof THREE.Mesh)) return;
+          o.castShadow = true;
+          o.receiveShadow = true;
+          if (isHome) {
+            const planes = makeFloorClipPlanes((a.dyMm ?? 0) * M);
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const mat of mats) {
+              mat.clippingPlanes = planes;
+              mat.clipIntersection = true;
+            }
+          }
         });
         registerRoomMaterials(gltf.scene);
         debugGroups.set(siteId, g);

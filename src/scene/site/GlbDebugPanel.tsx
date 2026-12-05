@@ -4,7 +4,7 @@ import { getGlbDebugIds, getGlbDebugStates, setGlbDebugState, type GlbDebugState
 const IDS = [
   'elm-i','elm-ii','elm-iii','elm-iv',
   'hazel-i','hazel-ii','hazel-iii',
-  'oak-west','willow-i','willow-ii',
+  'oak-west','willow-i','willow-ii','willow-iii',
 ];
 
 function anchorLine(id: string, s: GlbDebugState) {
