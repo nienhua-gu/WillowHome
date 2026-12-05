@@ -1,6 +1,6 @@
 import type { Furniture } from './types';
 
-export const FURNITURE_VERSION = 12;
+export const FURNITURE_VERSION = 13;
 
 // Bedroom 1 furniture from the newer bedroom sketch only; building geometry is unchanged.
 // The requested bed footprint is 190 × 190 cm, overriding the sketch's 200 × 200 cm.
@@ -162,6 +162,14 @@ export function migrateIslandLayout(list: Furniture[], version = 0): Furniture[]
       ...(f.elevation !== undefined ? { elevation: f.elevation } : {}),
     };
   });
+}
+
+// Upgrade the bedroom cabinet block to the detailed sideboard model.
+export function migrateCabinetToSideboard(list: Furniture[], version = 0): Furniture[] {
+  if (version >= 13) return list;
+  return list.map(f => f.id === 'cabinet'
+    ? { ...f, name: 'sideboard', kind: 'sideboard' as const, width: 1920, depth: 430, height: 860, color: '#f5f4f2' }
+    : f);
 }
 
 // Move the living-room cabinet once to bedroom 1, against the wall opposite the foot of the bed.

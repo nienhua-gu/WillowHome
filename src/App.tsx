@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Fixture, Furniture, Opening, Plan, Pt, Wall } from './types';
-import { defaultFurniture, FURNITURE_VERSION, localParts, migrateBedroomFurniture, migrateCabinetToBedroom, migrateCouchPosition, migrateDiningPosition, migrateIslandLayout, migrateIslandPosition, migrateIslandStools, migrateKitchenLayout, migrateKitchenShelves, migrateNightstandHeight } from './furniture';
+import { defaultFurniture, FURNITURE_VERSION, localParts, migrateBedroomFurniture, migrateCabinetToBedroom, migrateCabinetToSideboard, migrateCouchPosition, migrateDiningPosition, migrateIslandLayout, migrateIslandPosition, migrateIslandStools, migrateKitchenLayout, migrateKitchenShelves, migrateNightstandHeight } from './furniture';
 import { building, ceilingLedCoves, defaultPlan, pendantRails, projectionScreens, trackLights, underlay } from './plan';
 import SiteMap from './SiteMap';
 import { sanitaryFootprints } from './sanitary';
@@ -122,7 +122,8 @@ const migrateFurniture = (list?: Furniture[], version = 0): Furniture[] => {
   list = list.map(f => (f.id === 'dining' && f.color === '#8a6a4a' ? { ...f, color: '#d8b98a' } : f));
   list = migrateNightstandHeight(migrateCouchPosition(migrateBedroomFurniture(list, version), version), version);
   list = migrateIslandPosition(migrateIslandLayout(migrateKitchenLayout(list, version), version), version);
-  return migrateKitchenShelves(migrateIslandStools(migrateCabinetToBedroom(list, version), version), version);
+  list = migrateKitchenShelves(migrateIslandStools(migrateCabinetToBedroom(list, version), version), version);
+  return migrateCabinetToSideboard(list, version);
 };
 
 const loadPlan = (): Plan => {
