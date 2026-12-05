@@ -25,25 +25,85 @@ function parts(f: Furniture) {
 }
 
 export function bed(f: Furniture) {
-  const { g, box, main, shade, hw, hd, h } = parts(f);
-  g.name = 'upholstered-bed';
-  const linen = new THREE.MeshStandardMaterial({ color: 0xeeeae1, roughness: 1 });
-  const duvet = new THREE.MeshStandardMaterial({ color: 0xa8b3b8, roughness: 1 });
-  const foot = h * 0.15, frame = h * 0.34, mattress = h * 0.55;
-  for (const x of [-hw + 130, hw - 130]) {
-    for (const y of [-hd + 130, hd - 130]) {
-      box('bed-leg', x - 25, y - 25, x + 25, y + 25, 0, foot, shade);
-    }
+  const { g, box, hw, hd } = parts(f);
+  g.name = 'scandinavian-bed';
+
+  // Fixed dimensions from spec: lying height 400 mm, headboard top 930 mm.
+  const LYE   = 400;  // top of mattress
+  const HB_H  = 930;  // headboard top from floor
+  const LEG_H = 180;  // leg height
+  const FRAME_H = 250; // frame top (platform)
+  const MAT_H = LYE;   // mattress top = lying height
+
+  const oak    = new THREE.MeshStandardMaterial({ color: 0xd4a574, roughness: 0.65 });
+  const metal  = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4, metalness: 0.6 });
+  const fabric = new THREE.MeshStandardMaterial({ color: 0xc8c8c0, roughness: 0.95 }); // grey upholstery
+  const linen  = new THREE.MeshStandardMaterial({ color: 0xf8f6f2, roughness: 0.95 }); // white bedding
+  const duvetMat = new THREE.MeshStandardMaterial({ color: 0xf2f0ec, roughness: 1.0 });
+
+  // Angled oak legs — 4 corners + 2 centre foot-end
+  const legW = 45, splay = 12;
+  const legDefs: [number, number, number, number][] = [
+    [-hw + 80,  -hd + 80,  -1, -1],
+    [ hw - 80,  -hd + 80,   1, -1],
+    [-hw + 80,   hd - 80,  -1,  1],
+    [ hw - 80,   hd - 80,   1,  1],
+    [-hw * 0.3,  hd - 80,  -1,  1],
+    [ hw * 0.3,  hd - 80,   1,  1],
+  ];
+  for (let i = 0; i < legDefs.length; i++) {
+    const [lx, ly, sx, sy] = legDefs[i];
+    const geo = new THREE.BoxGeometry(legW * M, LEG_H * M, legW * M);
+    const leg = new THREE.Mesh(geo, oak);
+    leg.name = `leg-${i}`;
+    leg.position.set((lx + sx * splay / 2) * M, LEG_H / 2 * M, (ly + sy * splay / 2) * M);
+    leg.rotation.set(sy * 0.07, 0, -sx * 0.07);
+    leg.castShadow = leg.receiveShadow = true;
+    g.add(leg);
   }
-  box('bed-frame', -hw, -hd + 70, hw, hd, foot, frame, main, 25);
-  box('headboard', -hw, -hd, hw, -hd + 70, 0, h, main, 20);
-  box('mattress', -hw + 40, -hd + 90, hw - 40, hd - 35, frame, mattress, linen, 35);
-  box('duvet', -hw + 30, -hd + f.depth * 0.32, hw - 30, hd - 20, mattress - 25, h * 0.59, duvet, 25);
-  box('duvet-fold', -hw + 30, -hd + f.depth * 0.32, hw - 30, -hd + f.depth * 0.4, h * 0.59, h * 0.61, duvet, 10);
-  const pw = f.width * 0.39, py = -hd + f.depth * 0.19;
-  for (const x of [-f.width * 0.22, f.width * 0.22]) {
-    box('pillow', x - pw / 2, py - f.depth * 0.095, x + pw / 2, py + f.depth * 0.095, mattress, h * 0.68, linen, 45);
+
+  // Oak platform frame
+  box('frame', -hw, -hd + 60, hw, hd, LEG_H, FRAME_H, oak, 8);
+
+  // White mattress — slightly inset, rises to lying height
+  const matTop = MAT_H;
+  box('mattress', -hw + 30, -hd + 70, hw - 30, hd - 20, FRAME_H, matTop, linen, 20);
+
+  // Fluffy white duvet — covers foot-end two-thirds, with generous puff height
+  const duvetStart = -hd + f.depth * 0.28;
+  const puffH = matTop + 110;
+  box('duvet', -hw + 20, duvetStart, hw - 20, hd - 15, matTop - 10, puffH, duvetMat, 40);
+  // Fold-over at top of duvet
+  box('duvet-fold', -hw + 20, duvetStart, hw - 20, duvetStart + f.depth * 0.09, puffH, puffH + 30, duvetMat, 18);
+
+  // Two fluffy white pillows
+  const pw = f.width * 0.37, pd = f.depth * 0.13, pz0 = matTop + 5, pz1 = matTop + 90;
+  for (const px of [-f.width * 0.22, f.width * 0.22]) {
+    const py = -hd + f.depth * 0.1;
+    box('pillow', px - pw / 2, py, px + pw / 2, py + pd, pz0, pz1, linen, 50);
+    // Slight puff on top
+    box('pillow-top', px - pw / 2 + 15, py + 10, px + pw / 2 - 15, py + pd - 10, pz1 - 5, pz1 + 20, linen, 40);
   }
+  // Accent cushion in centre
+  const acy = -hd + f.depth * 0.14;
+  box('cushion', -100, acy, 100, acy + f.depth * 0.1, matTop + 5, matTop + 80, fabric, 35);
+
+  // Two black metal headboard brackets (posts)
+  const bracketX = [-hw * 0.42, hw * 0.42] as const;
+  for (let i = 0; i < 2; i++) {
+    const bx = bracketX[i];
+    const geo = new THREE.BoxGeometry(18 * M, HB_H * M, 18 * M);
+    const br = new THREE.Mesh(geo, metal);
+    br.name = `bracket-${i}`;
+    br.position.set(bx * M, HB_H / 2 * M, (-hd + 30) * M);
+    br.castShadow = true;
+    g.add(br);
+  }
+
+  // Upholstered headboard panel — generously rounded, light grey
+  const hbW = f.width - 60, hbD = 100, hbBot = 320;
+  box('headboard', -hbW / 2, -hd + 30 - hbD, hbW / 2, -hd + 30, hbBot, HB_H - 20, fabric, 55);
+
   return g;
 }
 

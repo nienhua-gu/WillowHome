@@ -5,7 +5,7 @@ export const FURNITURE_VERSION = 13;
 // Bedroom 1 furniture from the newer bedroom sketch only; building geometry is unchanged.
 // The requested bed footprint is 190 × 190 cm, overriding the sketch's 200 × 200 cm.
 export const bedroomFurniture: Furniture[] = [
-  { id: 'bed-sk1', name: 'bed 190 × 190 cm', kind: 'bed', x: 1750, y: 950, width: 1900, depth: 1900, height: 1000, rotation: 0, color: '#a59d92' },
+  { id: 'bed-sk1', name: 'bed 180 × 200 cm', kind: 'bed', x: 1750, y: 1000, width: 1800, depth: 2000, height: 930, rotation: 0, color: '#f8f6f2' },
   // Hung high enough to leave the 300 mm wall outlets behind them visible and reachable.
   { id: 'bedside-sk1-left', name: 'bedside L', kind: 'nightstand', x: 525, y: 175, width: 400, depth: 350, height: 200, elevation: 600, rotation: 0, color: '#b99b75' },
   { id: 'bedside-sk1-right', name: 'bedside R', kind: 'nightstand', x: 2975, y: 175, width: 400, depth: 350, height: 200, elevation: 350, rotation: 0, color: '#b99b75' },
