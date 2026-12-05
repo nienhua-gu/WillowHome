@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ceilingLedCoves, pendantRails, pendants, projectionScreens, trackLights, wallArts, windowStyle } from '../plan';
+import { ceilingLedCoves, pendantRails, pendants, projectionScreens, trackLights, wallArts, wallScrolls, windowStyle } from '../plan';
 import type { Fixture, FixtureKind, Plan, Wall } from '../types';
 import { M, RADIUS, type Seg, inside, unitElevation, wallFrame } from './core';
 import { buildCo2ControllerModel, buildNetworkOutletModel, buildSocketModel, buildSwitchModel, buildThermostatModel } from './electrical';
@@ -9,6 +9,7 @@ import { buildPendant } from './pendant';
 import { buildPendantRail } from './pendantRail';
 import { buildProjectionScreen } from './projectionScreen';
 import { buildWallArt } from './wallArt';
+import { buildWallScroll } from './wallScroll';
 import { buildCeilingSpotFixture, buildTrackLight } from './trackLights';
 import { buildVentModel } from './ventilation';
 import { buildSanitary, sanitarySegments } from './sanitary';
@@ -297,6 +298,7 @@ export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImag
     const open = Math.atan2(ny * side, nx * side);
     let delta = open - closed;
     delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+    if (o.openDeg !== undefined) delta = Math.sign(delta) * Math.min(Math.abs(delta), (o.openDeg * Math.PI) / 180);
     const pivot = new THREE.Group();
     pivot.position.set(hx * M, 0, hy * M);
     let leaf: THREE.Object3D;
@@ -485,6 +487,7 @@ export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImag
   for (const p of pendantRails) g.add(buildPendantRail(p, H));
   for (const s of projectionScreens) g.add(buildProjectionScreen(s));
   for (const a of wallArts) g.add(buildWallArt(a));
+  for (const a of wallScrolls) g.add(buildWallScroll(a));
   for (const c of ceilingLedCoves) g.add(buildCeilingLedCove(c, H));
   // Hallway single-spot downlights
   g.add(buildCeilingSpotFixture(4711, 3976, H, [[4711, 0, 3976]]));
@@ -496,5 +499,24 @@ export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImag
 }
 
 export function setCeilingLights(group: THREE.Group, on: boolean) {
-  group.traverse(o => { if (o.userData.ceilingLight) o.visible = on; });
+  group.traverse(o => {
+    if (!o.userData.ceilingLight) return;
+    o.userData.lightOn = on;
+    o.visible = on && !o.userData.tooFar;
+  });
+}
+
+// Lights further than `range` metres from the camera are switched off (cheaper shading). Returns true if any changed.
+export function cullLights(root: THREE.Object3D, from: THREE.Vector3, range: number) {
+  const p = new THREE.Vector3();
+  let changed = false;
+  root.traverse(o => {
+    if (!(o as THREE.Light).isLight) return;
+    const far = o.getWorldPosition(p).distanceTo(from) > range;
+    if (o.userData.tooFar === far) return;
+    o.userData.tooFar = far;
+    o.visible = (o.userData.lightOn ?? true) && !far;
+    changed = true;
+  });
+  return changed;
 }

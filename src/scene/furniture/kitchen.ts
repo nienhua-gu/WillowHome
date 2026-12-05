@@ -65,6 +65,68 @@ function sectionedTallUnit(f: Furniture) {
   return g;
 }
 
+const SINK_X0 = -230, SINK_X1 = 170, SINK_Y0 = -260, SINK_Y1 = 260, SINK_DEPTH = 200;
+
+// Worktop with an inset single-bowl stainless sink (Franke Maris MRG 210-52: 520 x 400 mm, flush-mounted composite) and a tall tap at the wall side (+x).
+function addSink(g: THREE.Group, box: (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, mat: THREE.Material) => void,
+  top: THREE.Material, hw: number, hd: number, bodyTop: number, h: number) {
+  const x0 = SINK_X0, x1 = SINK_X1, y0 = SINK_Y0, y1 = SINK_Y1, depth = SINK_DEPTH, wall = 4;
+  box(-hw, -hd, x0, hd, bodyTop, h, top);
+  box(x1, -hd, hw, hd, bodyTop, h, top);
+  box(x0, -hd, x1, y0, bodyTop, h, top);
+  box(x0, y1, x1, hd, bodyTop, h, top);
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd2c9bb, roughness: 0.75, metalness: 0 });
+  const floor = h - depth;
+  box(x0, y0, x1, y1, floor, floor + wall, steel);
+  box(x0, y0, x0 + wall, y1, floor, h - 1, steel);
+  box(x1 - wall, y0, x1, y1, floor, h - 1, steel);
+  box(x0, y0, x1, y0 + wall, floor, h - 1, steel);
+  box(x0, y1 - wall, x1, y1, floor, h - 1, steel);
+  // Flush rim (a 15 mm lip, slightly raised) and a round stainless waste cover.
+  const rim = 15;
+  box(x0, y0, x1, y0 + rim, h - 1, h + 1, steel);
+  box(x0, y1 - rim, x1, y1, h - 1, h + 1, steel);
+  box(x0, y0 + rim, x0 + rim, y1 - rim, h - 1, h + 1, steel);
+  box(x1 - rim, y0 + rim, x1, y1 - rim, h - 1, h + 1, steel);
+  const waste = new THREE.Mesh(new THREE.CylinderGeometry(45 * M, 45 * M, 3 * M, 32),
+    new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.25, metalness: 0.9 }));
+  waste.position.set(((x0 + x1) / 2) * M, (floor + wall + 1.5) * M, ((y0 + y1) / 2) * M);
+  g.add(waste);
+  addQuookerFusionSquare(g, h, hw - 50);
+}
+
+// Quooker Fusion Square: brushed-steel column with a knurled collar and red LED ring, a square-bent spout that rises,
+// runs back over the sink (-x) and turns down, and a side lever. `tx` is the tap's x in the cabinet's local frame.
+function addQuookerFusionSquare(g: THREE.Group, h: number, tx: number) {
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc9cdd0, roughness: 0.38, metalness: 0.95 });
+  const knurl = new THREE.MeshStandardMaterial({ color: 0x9da2a6, roughness: 0.6, metalness: 0.9 });
+  const led = new THREE.MeshStandardMaterial({ color: 0xff5a4a, emissive: 0xff3a2a, emissiveIntensity: 0.8, roughness: 0.4 });
+  const at = (m: THREE.Object3D, x: number, z: number, y = 0) => { m.position.set(x * M, (h + z) * M, y * M); g.add(m); return m; };
+  const cyl = (rt: number, rb: number, hh: number, mat: THREE.Material) => new THREE.Mesh(new THREE.CylinderGeometry(rt * M, rb * M, hh * M, 32), mat);
+  at(cyl(22, 22, 150, steel), tx, 75); // column
+  at(cyl(22.6, 22.6, 4, led), tx, 152); // LED ring
+  at(cyl(25, 25, 34, knurl), tx, 171); // knurled collar
+  // Spout: 22 mm tube, up from the collar, square bend, back over the sink, square bend, down to the outlet.
+  const P = (x: number, z: number) => new THREE.Vector3(x * M, (h + z) * M, 0);
+  const pts = [P(tx, 186), P(tx, 280), P(tx - 220, 280), P(tx - 220, 205)];
+  const r = 26 * M, path = new THREE.CurvePath<THREE.Vector3>();
+  let cur = pts[0].clone();
+  for (let i = 1; i < pts.length - 1; i++) {
+    const dIn = pts[i].clone().sub(pts[i - 1]).normalize(), dOut = pts[i + 1].clone().sub(pts[i]).normalize();
+    const a = pts[i].clone().addScaledVector(dIn, -r), b = pts[i].clone().addScaledVector(dOut, r);
+    path.add(new THREE.LineCurve3(cur, a));
+    path.add(new THREE.QuadraticBezierCurve3(a, pts[i].clone(), b));
+    cur = b;
+  }
+  path.add(new THREE.LineCurve3(cur, pts[pts.length - 1]));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(path, 96, 11 * M, 16), steel));
+  at(cyl(11.5, 11.5, 6, knurl), tx - 220, 205); // outlet aerator
+  // Side lever pointing along +y.
+  const lever = cyl(5, 5, 105, steel);
+  lever.rotation.x = Math.PI / 2;
+  at(lever, tx, 95, 22 + 52);
+}
+
 // Base units support explicit plinth and worktop dimensions; legacy pieces keep their 100/40 mm defaults.
 export function counter(f: Furniture) {
   const { g, box, main, darker, hw, hd, h } = boxes(f);
@@ -72,9 +134,18 @@ export function counter(f: Furniture) {
   const plinth = f.plinthHeight ?? 100;
   const topThickness = f.topThickness ?? 40;
   const bodyTop = h - topThickness;
-  box(-hw, -hd, hw, hd, plinth, bodyTop, main);
+  if (f.sink) {
+    // The carcass is hollowed under the sink so the bowl sits in a real cavity instead of inside solid box.
+    const sinkFloor = h - SINK_DEPTH - 4;
+    box(-hw, -hd, hw, hd, plinth, sinkFloor - 40, main);
+    box(-hw, -hd, SINK_X0 - 4, hd, sinkFloor - 40, bodyTop, main);
+    box(SINK_X1 + 4, -hd, hw, hd, sinkFloor - 40, bodyTop, main);
+    box(SINK_X0 - 4, -hd, SINK_X1 + 4, SINK_Y0 - 4, sinkFloor - 40, bodyTop, main);
+    box(SINK_X0 - 4, SINK_Y1 + 4, SINK_X1 + 4, hd, sinkFloor - 40, bodyTop, main);
+  } else box(-hw, -hd, hw, hd, plinth, bodyTop, main);
   box(-hw + 50, -hd + 50, hw - 50, hd - 50, 0, plinth, darker);
-  box(-hw, -hd, hw, hd, bodyTop, h, top);
+  if (f.sink) addSink(g, box, top, hw, hd, bodyTop, h);
+  else box(-hw, -hd, hw, hd, bodyTop, h, top);
   if (f.plinthHeight !== undefined || f.topThickness !== undefined) {
     const door = new THREE.MeshStandardMaterial({ color: new THREE.Color(f.color).multiplyScalar(1.035), roughness: 0.8 });
     const doorCount = Math.max(1, Math.round(f.depth / 400));

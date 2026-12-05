@@ -51,6 +51,14 @@ export function fitSunToBox(sun: THREE.DirectionalLight, dir: THREE.Vector3, box
   sun.shadow.camera.updateProjectionMatrix();
 }
 
+// Fit the sun's shadow to a square of +-radius around a point (full campus height), so shadows exist only near the camera.
+export function fitSunAround(sun: THREE.DirectionalLight, dir: THREE.Vector3, centre: THREE.Vector3, radius = 50) {
+  const c = campusBounds();
+  fitSunToBox(sun, dir, new THREE.Box3(
+    new THREE.Vector3(centre.x - radius, Math.min(c.min.y, centre.y), centre.z - radius),
+    new THREE.Vector3(centre.x + radius, Math.max(c.max.y, centre.y), centre.z + radius)));
+}
+
 // Sun direction (towards the sun) from compass azimuth/elevation, using the drawing's north arrow.
 export function sunDirection(azimuthDeg: number, elevationDeg: number) {
   const northAngle = Math.atan2(north.x, -north.y);

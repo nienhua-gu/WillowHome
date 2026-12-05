@@ -9,12 +9,12 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { M, enableShadows, unitElevation } from './scene/core';
 import { buildFurniture, furnitureSegments } from './scene/furniture/index';
-import { type Daylight, campusBounds, fitSunToBox, solarPosition, sunDirection } from './scene/lighting';
+import { type Daylight, fitSunAround, solarPosition, sunDirection } from './scene/lighting';
 import { setNightLights } from './scene/site/facade';
 import { loadNeighbourGlbs, setGlbNightLights } from './scene/site/neighboursGlb';
 import GlbDebugPanel from './scene/site/GlbDebugPanel';
 import { buildSite } from './scene/site/index';
-import { type Door, type DoorMode, buildScene, collide, collisionSegments, doorSegments, setCeilingLights } from './scene/unit';
+import { type Door, type DoorMode, buildScene, collide, collisionSegments, doorSegments, setCeilingLights, cullLights } from './scene/unit';
 import { setHorizontalFov, toggleFullscreen } from './scene/view';
 import type { Hotspot, Plan } from './types';
 export type { Daylight } from './scene/lighting';
@@ -23,12 +23,19 @@ export type { DoorMode } from './scene/unit';
 export type Player = { x: number; y: number; yaw: number; pitch?: number }; // plan mm, yaw/pitch radians
 export type FlyCamera = { x: number; y: number; z: number; yaw: number; pitch: number }; // plan mm, z is height
 export type ViewMode = 'room' | 'neighbourhood';
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[] };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; chrome?: boolean };
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [] }: Props) {
+// Shadows and point/spot lights only exist within this distance of the camera (metres).
+const SHADOW_RANGE = 50, LIGHT_RANGE = 50;
+
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, chrome = true }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   const gtaoRef = useRef<GTAOPass | null>(null);
+  const sunDir = useRef(new THREE.Vector3(0, 1, 0));
+  const lastFit = useRef(new THREE.Vector3(1e9, 0, 1e9));
+  const envBuilt = useRef(0);
+  const envTimer = useRef(0);
   const state = useRef({ player: { ...player }, pitch: player.pitch ?? -0.45, eye: eyeHeight, fov, segs: collisionSegments(plan), onMove, doorModes, onToggleDoor, highQuality, mode,
     fly: { ...flyCamera }, onFly });
   const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; group?: THREE.Group; furniture?: THREE.Group; doors: Door[]; sun: THREE.DirectionalLight; renderer: THREE.WebGLRenderer; unitRoot: THREE.Group; massing: THREE.Group; sky: Sky; envSky: Sky; envScene: THREE.Scene; pmrem: THREE.PMREMGenerator; roomEnv: THREE.Texture; skyEnv: THREE.WebGLRenderTarget | null } | null>(null);
@@ -41,6 +48,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   state.current.highQuality = highQuality;
   state.current.mode = mode;
   state.current.onFly = onFly;
+  (state.current as { scripted?: { current: FlyCamera | null } }).scripted = scripted;
 
   useEffect(() => {
     if (flyTo) Object.assign(state.current.fly, { x: flyTo.x, y: flyTo.y });
@@ -98,7 +106,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     sun.position.set(-6.5, 4.2, 9.5);
     sun.target.position.set(3, 0, 6.5);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(Math.min(8192, renderer.capabilities.maxTextureSize), Math.min(8192, renderer.capabilities.maxTextureSize));
+    sun.shadow.mapSize.set(Math.min(4096, renderer.capabilities.maxTextureSize), Math.min(4096, renderer.capabilities.maxTextureSize));
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 30 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.02;
@@ -130,6 +138,9 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     composer.addPass(new OutputPass());
     camera.rotation.order = 'YXZ';
 
+    const rayc = new THREE.Raycaster();
+    const occluded = new Set<string>();
+    let lastOcclusion = 0;
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = el;
       renderer.setPixelRatio(ratio);
@@ -185,7 +196,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointermove', look);
 
-    let last = performance.now(), lastReport = 0, raf = 0;
+    let last = performance.now(), lastReport = 0, lastCull = 0, raf = 0;
     // Adaptive resolution: lower the pixel ratio while frames are slow, raise it again when there is headroom.
     let frameMs = 16, frames = 0, lastScale = performance.now();
     const tick = (now: number) => {
@@ -203,7 +214,10 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
       const s = state.current, p = s.player;
       const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
       const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-      if (s.mode === 'neighbourhood') {
+      const script = (s as { scripted?: { current: FlyCamera | null } }).scripted?.current;
+      if (s.mode === 'neighbourhood' && script) {
+        Object.assign(s.fly, script);
+      } else if (s.mode === 'neighbourhood') {
         const fl = s.fly;
         const rise = (keys.has('KeyE') || keys.has('Space') ? 1 : 0) - (keys.has('KeyQ') || keys.has('KeyC') ? 1 : 0);
         const v = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 25000 : 8000) * dt;
@@ -234,14 +248,44 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         camera.rotation.set(s.pitch, p.yaw, 0);
       }
       sky.position.copy(camera.position);
+      // Every 300 ms: switch off lights beyond LIGHT_RANGE and re-aim the shadow area once the camera has moved 12 m.
+      if (now - lastCull > 300 && sceneRef.current) {
+        lastCull = now;
+        cullLights(sceneRef.current.unitRoot, camera.position, LIGHT_RANGE);
+        const cp = camera.position, lf = lastFit.current;
+        if (Math.hypot(cp.x - lf.x, cp.z - lf.z) > 12 || Math.abs(cp.y - lf.y) > 12) {
+          fitSunAround(sceneRef.current.sun, sunDir.current, cp, SHADOW_RANGE);
+          lf.copy(cp);
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
       if (s.highQuality) composer.render();
       else renderer.render(scene, camera);
       // Project hotspot world positions to screen for the overlay.
       {
         const W = el.clientWidth, H = el.clientHeight;
+        // Occlusion: every ~100 ms ray-cast from the eye to each hotspot against the walls, floor and doors
+        // (not the furniture, which the dots sit on). A hit before the dot hides it.
+        if (now - lastOcclusion > 100) {
+          lastOcclusion = now;
+          occluded.clear();
+          const walls = sceneRef.current?.group;
+          if (walls && s.mode === 'room') {
+            walls.updateMatrixWorld();
+            const targets: THREE.Object3D[] = [];
+            walls.traverse(o => { if (o instanceof THREE.Mesh && o.visible && !(o.material as THREE.Material).transparent) targets.push(o); });
+            for (const h of hotspotsRef.current) {
+              const to = new THREE.Vector3(h.x * M, (unitElevation() + h.z) * M, h.y * M);
+              const dir = to.clone().sub(camera.position), dist = dir.length();
+              rayc.set(camera.position, dir.normalize());
+              rayc.far = Math.max(0, dist - 0.15);
+              if (rayc.intersectObjects(targets, false).length) occluded.add(h.id);
+            }
+          }
+        }
         const projected = hotspotsRef.current.map(h => {
-          const v = new THREE.Vector3(h.x * M, h.z * M, h.y * M).project(camera);
-          return { id: h.id, sx: (v.x * 0.5 + 0.5) * W, sy: (-v.y * 0.5 + 0.5) * H, behind: v.z > 1 };
+          const v = new THREE.Vector3(h.x * M, (unitElevation() + h.z) * M, h.y * M).project(camera);
+          return { id: h.id, sx: (v.x * 0.5 + 0.5) * W, sy: (-v.y * 0.5 + 0.5) * H, behind: v.z > 1 || occluded.has(h.id) };
         });
         screenHotspotsRef.current = projected;
       }
@@ -341,9 +385,17 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     // Outdoors the scene is lit by the sky itself; indoors the neutral room environment keeps the walls readable,
     // dimmed with the daylight.
     if (out) {
-      ref.skyEnv?.dispose();
-      ref.skyEnv = ref.pmrem.fromScene(ref.envScene, 0, 0.1, 100);
-      ref.scene.environment = ref.skyEnv.texture;
+      // Rebuilding the sky environment is the costly part of a time change, so while the time is animating it is
+      // refreshed at most every 250 ms (with a final rebuild once it settles); the light levels still follow every step.
+      const rebuild = () => {
+        envBuilt.current = performance.now();
+        ref.skyEnv?.dispose();
+        ref.skyEnv = ref.pmrem.fromScene(ref.envScene, 0, 0.1, 100);
+        ref.scene.environment = ref.skyEnv.texture;
+      };
+      clearTimeout(envTimer.current);
+      if (!ref.skyEnv || performance.now() - envBuilt.current > 250) rebuild();
+      else envTimer.current = window.setTimeout(rebuild, 250);
       ref.scene.environmentIntensity = 0.03 + 0.5 * day;
     } else {
       ref.scene.environment = ref.roomEnv;
@@ -351,7 +403,9 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     }
 
     // One shadow map covers the whole campus in both modes, so neighbouring buildings and trees also shade the unit.
-    fitSunToBox(ref.sun, dir, campusBounds());
+    sunDir.current = dir.clone();
+    fitSunAround(ref.sun, dir, ref.camera.position, SHADOW_RANGE);
+    lastFit.current.copy(ref.camera.position);
     ref.sun.intensity = (out ? 3.6 : 3.2) * direct;
     ref.sun.color.set(0xff9a55).lerp(new THREE.Color(0xfff1dc), THREE.MathUtils.smoothstep(elevation, 0, 25));
     ref.sun.castShadow = highQuality && elevation > 0;
@@ -411,6 +465,15 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   }, []);
 
   const dismissActive = useCallback(() => setActiveId(null), []);
+  // Clicking anywhere except a dot or the open card closes the card.
+  useEffect(() => {
+    if (!activeId) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.hotspot-card, .hotspot-dot')) setActiveId(null);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [activeId]);
 
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
@@ -423,12 +486,12 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
 
   return (
     <div className="walk" ref={host}>
-      <div className="walk-fps" ref={fpsRef} />
-      <button className="walk-fullscreen" onClick={() => toggleFullscreen(host.current!)}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
-      <div className="walk-hint">{mode === 'neighbourhood'
+      <div className="walk-fps" ref={fpsRef} style={chrome ? undefined : { display: 'none' }} />
+      {chrome && <button className="walk-fullscreen" onClick={() => toggleFullscreen(host.current!)}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>}
+      {chrome && <div className="walk-hint">{mode === 'neighbourhood'
         ? 'Click here, then WASD / arrows to fly · E / Space up · Q / C down · drag to look · Shift for speed · F full screen'
-        : 'Click here, then WASD / arrows to walk · drag to look · click a door to open/close · Shift to run · F full screen · double-click the 2D map to teleport'}</div>
-      {mode === 'neighbourhood' && <GlbDebugPanel />}
+        : 'Click here, then WASD / arrows to walk · drag to look · click a door to open/close · Shift to run · F full screen · double-click the 2D map to teleport'}</div>}
+      {chrome && mode === 'neighbourhood' && <GlbDebugPanel />}
 
       {/* Hotspot dots overlay */}
       {screenHotspots.filter(s => !s.behind).map(s => {
@@ -444,8 +507,11 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
             onPointerLeave={() => setHoveredId(null)}
             onClick={e => { e.stopPropagation(); setActiveId(active ? null : s.id); }}
           >
-            <span className="hotspot-dot__ring" />
-            {(hovered || active) && <span className="hotspot-dot__label">{h.label}</span>}
+            <span className="hotspot-dot__pill">
+              <span className="hotspot-dot__label">
+                {h.type}
+              </span>
+            </span>
           </div>
         );
       })}

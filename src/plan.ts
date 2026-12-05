@@ -81,7 +81,7 @@ const openings: Plan['openings'] = [
   { id: 'win-sk1', wallId: 'facade', kind: 'window', offset: 531 + 210, width: 1370, height: 2400, sill: 300 },
   { id: 'win-sk2', wallId: 'facade', kind: 'window', offset: 4489 + 210, width: 1372, height: 2400, sill: 300 },
   { id: 'win-sk3', wallId: 'facade', kind: 'window', offset: 6691 + 210, width: 1369, height: 2400, sill: 300 },
-  { id: 'd-balkon', wallId: 'facade', kind: 'balconyDoor', offset: 8890 + 210, width: 1369, leafWidth: 1174, height: 2400, swing: 'right', side: -1 },
+  { id: 'd-balkon', wallId: 'facade', kind: 'balconyDoor', offset: 8890 + 210, width: 1369, leafWidth: 1174, height: 2400, swing: 'right', side: -1, openDeg: 60 },
   { id: 'win-woon', wallId: 'facade', kind: 'window', offset: 11089 + 210, width: 1372, height: 2400, sill: 300 },
   { id: 'd-voordeur', wallId: 'right', kind: 'door', offset: 3508 + 210, width: 930, height: D, swing: 'left', side: 1 },
   { id: 'd-sk1', wallId: 'w-sk1', kind: 'door', offset: 3336, width: 936, height: D, swing: 'right', side: -1 },
@@ -200,7 +200,7 @@ const TRACK_Y = 12990 - TRACK_WALL_DISTANCE;
 export const trackLights: TrackLight[] = [{
   id: 'track-woon', a: { x: 1190, y: TRACK_Y }, b: { x: 4448, y: TRACK_Y },
   // Dining table centre, midpoint between the table and island spots, and island centre.
-  headPositions: [{ x: 1390, y: TRACK_Y }, { x: 2819, y: TRACK_Y }, { x: 4248, y: TRACK_Y }],
+  headPositions: [{ x: 1390, y: TRACK_Y }, { x: 2819, y: TRACK_Y }, { x: 4248, y: TRACK_Y, aimHeight: 1800 }], // last head lights the scrolls: aimed higher
   wallNormal: { x: 0, y: 1 }, wallDistance: TRACK_WALL_DISTANCE, aimHeight: 1560,
 }];
 
@@ -214,29 +214,112 @@ export const pendants: Pendant[] = [{
 export const pendantRails: PendantRail[] = [{
   id: 'rail-island', lightId: 'l-woon-d',
   a: { x: 4248, y: 10635 }, b: { x: 4248, y: 11835 },
-  bottom: 1600, globeDiameter: 180, dimmer: 0.8,
+  bottom: 1600, globeDiameter: 300, globeHeight: 250, dimmer: 0.8, // ribbed opal oval pendants, 30 cm wide x 25 cm high
 }];
 
 export const hotspots: import('./types').Hotspot[] = [
   {
-    id: 'cornflowers',
-    label: 'Cornflowers',
-    description: 'Risograph print by M. Möllard. Bold blue cornflowers on a dusty pink ground.',
-    link: { text: 'View print', url: 'https://www.mmollard.com' },
-    x: 1390, y: 12900, z: 1700,
-  },
-  {
     id: 'sideboard',
+    type: 'Sideboard',
     label: 'Sideboard',
     description: 'Scandinavian sideboard, 192 × 43 × 86 cm. White lacquered body, solid oak top and angled legs.',
     x: 1750, y: 3100, z: 900,
   },
   {
+    id: 'tv-stand',
+    type: 'TV stand',
+    label: 'TV stand',
+    description: 'Tylko Tone, 200 × 35 × 46 cm. Premium matt beige, three push-open flaps.',
+    link: { text: 'View on Tylko', url: 'https://tylko.com/en-nl/furniture/tv-stand/658131,w' },
+    x: 1510, y: 8426, z: 400,
+  },
+  {
+    id: 'tv',
+    type: 'Television',
+    label: 'TV',
+    description: 'Philips 75PQS8611/12 Ambilight QLED 4K, 75". 95.4 cm high including feet, 5.6 cm deep.',
+    link: { text: 'View on MediaMarkt', url: 'https://www.mediamarkt.nl/nl/product/_philips-75pqs861112-ambilight-qled-4k-qled-tv-75-inch-2026-1908817.html' },
+    x: 1510, y: 8290, z: 850,
+  },
+  {
+    id: 'pendant-serpentine',
+    type: 'Pendant lamp',
+    label: 'Moooi Serpentine',
+    description: 'Serpentine 8 pendant, white. 46 × 60 × 46 cm, hung 70 cm above the dining table.',
+    link: { text: 'View on AndLight', url: 'https://www.andlight.com/nl/p/serpentine-8-hanglamp-wit_408622/' },
+    x: 1614, y: 11791, z: 1750,
+  },
+  // Kitchen appliances. The run along the right wall is listed top to bottom of the plan; fronts are at x 5748.
+  {
+    id: 'kitchen-fridge',
+    type: 'Fridge-freezer',
+    label: 'Siemens KI86V5SE1',
+    description: 'iQ100 built-in fridge-freezer: 183 L fridge on top, 84 L lowFrost freezer with 3 drawers below. Sliding hinge, energy label E. Behind a full-height door in the cabinet colour.',
+    link: { text: 'View on Bemmelen & Kroon', url: 'https://www.bemmelenkroon.nl/merken/siemens/ki86v5se1-sies/' },
+    x: 5740, y: 9316, z: 1300,
+  },
+  {
+    id: 'kitchen-oven',
+    type: 'Oven & microwave',
+    label: 'Siemens CM936GAB1',
+    description: 'iQ700 compact microwave oven, black, 60 × 45 cm, 45 L. Home Connect, soft-open / soft-close door, 4D hot air, ecoClean. 3.6 kW: needs its own circuit. Finished with the black HZ66X650 trim strip.',
+    link: { text: 'View on Siemens', url: 'https://www.siemens-home.bsh-group.com/nl/nl/product/studioline/ovens/bakovens-met-magnetron/CM936GAB1' },
+    x: 5740, y: 9916, z: 1135,
+  },
+  {
+    id: 'kitchen-dishwasher',
+    type: 'Dishwasher',
+    label: 'Siemens SN63E809BE',
+    description: 'iQ300 fully integrated 60 cm dishwasher: 13 place settings, 40 dB, aquaStop leak protection, energy label C. Hidden behind the cabinet door; Home Connect "Silence on demand".',
+    link: { text: 'View on Siemens', url: 'https://www.siemens-home.bsh-group.com/nl/nl/product/studioline/inbouw-vaatwassers/SN63E809BE' },
+    x: 5740, y: 10516, z: 600,
+  },
+  {
+    id: 'kitchen-sink',
+    type: 'Sink',
+    label: 'Franke Maris MRG 210-52',
+    description: 'Fragranite sink in Coffee, 520 × 400 × 200 mm bowl, flush-mounted with the worktop. Heat-resistant, easy to clean, with silver ions against bacteria and odours.',
+    link: { text: 'View on Franke (Polar White shown)', url: 'https://www.franke.com/dk/da/home-solutions/produkter/multifunctional-taps/product-detail-page.html/135.0725.463.html' },
+    x: 5820, y: 11216, z: 930,
+  },
+  {
+    id: 'kitchen-tap',
+    type: 'Boiling-water tap',
+    label: 'Quooker Fusion Square + COMBI+',
+    description: 'Stainless steel tap with cold, hot and 100 °C boiling water, child-safe button. The COMBI+ tank in the sink cabinet gives 7 L of boiling water and unlimited hot water; 2.2 kW, own circuit.',
+    link: { text: 'View on Coolblue', url: 'https://www.coolblue.nl/en/product/973499/quooker-combi-and-quooker-fusion-square-stainless-steel.html' },
+    x: 6300, y: 11216, z: 1250,
+  },
+  {
+    id: 'island-hob',
+    type: 'Induction hob',
+    label: 'BORA Pure PURA2R',
+    description: 'Induction hob with built-in downdraft extraction in the middle: 4 zones, matt glass ceramic (Pure Rough), so no hood over the island. Ducted, with the exhaust filtered through a PlasmaMade filter and returned to the room. Over a 100 cm cabinet with 2 drawers.',
+    link: { text: 'View on BORA', url: 'https://www.bora.com/nl-nl/kookveldafzuigsystemen/pura2r' },
+    x: 4432, y: 10553, z: 960,
+  },
+  {
     id: 'bed',
+    type: 'Bed',
     label: 'Bed',
     description: '180 × 200 cm solid oak frame with upholstered headboard. Lying height 40 cm, headboard 93 cm.',
     x: 1750, y: 1000, z: 1000,
   },
+  // Bathroom and toilet fixtures (Homestudios quote 10012898, 2026-11-24).
+  { id: 'bathroom-wc', type: 'Wall-hung toilet', label: 'Duravit D-Neo Rimless', description: '45770900A1. White gloss ceramic, 370 × 540 × 400 mm, soft-close seat and lid. Hidden Durafix fixing, seat top 430 mm above the floor; cistern hidden in the false wall behind.', x: 5843, y: 1450, z: 470 },
+  { id: 'bathroom-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 1450, z: 1080 },
+  { id: 'bathroom-basin', type: 'Washbasin', label: 'Ideal Standard i.life A 84', description: '840 × 460 × 155 mm, white gloss ceramic, thin rim, one centre tap hole, overflow. Chrome push-to-open waste (Hansgrohe 50100000).', x: 6103, y: 2700, z: 855 },
+  { id: 'bathroom-tap', type: 'Basin tap', label: 'Hansgrohe Logis 100 CoolStart', description: '71103000, chrome, SoftCube shape, no pop-up rod. 163 mm tall, spout outlet 93 mm high, reach 108 mm.', x: 6278, y: 2530, z: 1030 },
+  { id: 'bathroom-vanity', type: 'Vanity unit', label: 'Ideal Standard 80 cm', description: 'Wall-hung, white gloss, 800 × 440 × 550 mm, two drawers.', x: 5873, y: 2530, z: 470 },
+  { id: 'bathroom-mirror', type: 'Mirror cabinet', label: 'LED mirror cabinet (placeholder)', description: '80 cm wide mirror cabinet with LED, to be bought separately. Shown here as an 800 mm placeholder.', x: 6170, y: 2530, z: 1700 },
+  { id: 'bathroom-showerpipe', type: 'Shower system', label: 'Hansgrohe Activera S Showerpipe 240', description: 'Chrome riser with a Ø240 mm overhead shower, horizontal thermostat (centre 1200 mm above the floor) and a hand shower on a slider.', x: 5909, y: 465, z: 1250 },
+  { id: 'bathroom-drain', type: 'Shower drain', label: 'Easy Drain Multi 70 cm', description: '700 × 98 mm channel drain, brushed stainless perforated cover flush with the floor. Walk-in shower floor falls towards it.', x: 5904, y: 465, z: 20 },
+  { id: 'bathroom-screen', type: 'Shower screen', label: 'Royal walk-in RD.12.01.09', description: 'Fixed frameless clear glass, 900 mm wide (2000 mm high assumed), Royal-clear anti-limescale coating. Two chrome wall clamps and a chrome stabiliser bar.', x: 5534, y: 915, z: 1450 },
+  { id: 'bathroom-radiator', type: 'Towel radiator', label: 'Zehnder Zeta 160 × 60', description: 'White gloss (RAL 9016), 600 × 1600 mm (1674 mm with connections). Flat horizontal tubes in groups with towel gaps. Top about 2000 mm above the floor.', x: 4500, y: 2530, z: 1300 },
+  { id: 'toilet-wc', type: 'Shower toilet', label: 'Duravit SensoWash D-Neo Compact', description: 'Wall-hung shower toilet, white gloss ceramic, 378 × 575 × 405 mm, with seat and lid. Seat top 430 mm above the floor; cistern hidden in the 1200 mm false wall.', x: 5825, y: 5293, z: 470 },
+  { id: 'toilet-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 5293, z: 1080 },
+  { id: 'toilet-handbasin', type: 'Hand basin', label: 'Ideal Standard Tempo 37 × 21', description: 'Small wall-hung hand basin, white gloss ceramic, tap hole on the right. Top 900 mm above the floor. Chrome bottle trap (Solar 207115) with wall rosette and a Schell Comfort angle valve below.', x: 5070, y: 5716, z: 900 },
+  { id: 'toilet-tap', type: 'Basin tap', label: 'Ideal Standard Connect Air', description: 'Cold-only pillar tap, chrome. 126 mm tall, spout reach 115 mm, outlet 85 mm above the basin.', x: 4910, y: 5781, z: 1030 },
 ];
 
 // Cornflowers print (M. Möllard), 700 × 1000 mm canvas in a 40 mm black frame, hung on the
@@ -247,11 +330,17 @@ export const wallArts: import('./types').WallArt[] = [{
   imageUrl: '/paintings/cornflowers.webp',
 }];
 
-// 75-inch 16:9 image (1660 × 934 mm) on the couch-facing wall, centred over the couch.
-// Estimated seated viewing distance: about 2.1 m.
-export const projectionScreens: ProjectionScreen[] = [{
-  id: 'screen-woon', x: 1510, y: 8196, width: 1660, height: 934, bottom: 800, viewingDistance: 2150,
-}];
+// Two Chinese scrolls, 40 x 180 cm each with a 20 cm gap, on the bottom party wall (inner face y 12990) behind the island's
+// end: centred on x 4240: the island centre (x 4440) moved 20 cm west, with the scroll centres 30 cm either side.
+export const wallScrolls: import('./types').WallScroll[] = [-300, 300].map((dx, i) => ({
+  id: `scroll-${i + 1}`, x: 4240 + dx, wallY: 12990, facing: -1 as const,
+  width: 400, height: 1800, bottom: 400, textureUrl: '/textures/scroll-brocade.jpg',
+  writingUrl: `/paintings/scroll-${i + 1}.webp`,
+  writingDx: [-20, 30][i], // scroll 1's writing 2 cm west of centre, scroll 2's 3 cm east
+}));
+
+// The projection screen was replaced by a real TV (see the 'tv' in furniture.ts); the list stays for the renderers.
+export const projectionScreens: ProjectionScreen[] = [];
 
 // 20 mm, 45-degree LED profile along the living-room facade ceiling/wall corner, above the windows and balcony door.
 export const ceilingLedCoves: CeilingLedCove[] = [{
@@ -287,18 +376,3 @@ export const windowStyle = {
   doorProfile: 60, // balcony door sash width, mm
   doorBottomRail: 90,
 };
-  // Bathroom and toilet fixtures (Homestudios quote 10012898, 2026-11-24).
-  { id: 'bathroom-wc', type: 'Wall-hung toilet', label: 'Duravit D-Neo Rimless', description: '45770900A1. White gloss ceramic, 370 × 540 × 400 mm, soft-close seat and lid. Hidden Durafix fixing, seat top 430 mm above the floor; cistern hidden in the false wall behind.', x: 5843, y: 1450, z: 470 },
-  { id: 'bathroom-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 1450, z: 1080 },
-  { id: 'bathroom-basin', type: 'Washbasin', label: 'Ideal Standard i.life A 84', description: '840 × 460 × 155 mm, white gloss ceramic, thin rim, one centre tap hole, overflow. Chrome push-to-open waste (Hansgrohe 50100000).', x: 6103, y: 2700, z: 855 },
-  { id: 'bathroom-tap', type: 'Basin tap', label: 'Hansgrohe Logis 100 CoolStart', description: '71103000, chrome, SoftCube shape, no pop-up rod. 163 mm tall, spout outlet 93 mm high, reach 108 mm.', x: 6278, y: 2530, z: 1030 },
-  { id: 'bathroom-vanity', type: 'Vanity unit', label: 'Ideal Standard 80 cm', description: 'Wall-hung, white gloss, 800 × 440 × 550 mm, two drawers.', x: 5873, y: 2530, z: 470 },
-  { id: 'bathroom-mirror', type: 'Mirror cabinet', label: 'LED mirror cabinet (placeholder)', description: '80 cm wide mirror cabinet with LED, to be bought separately. Shown here as an 800 mm placeholder.', x: 6170, y: 2530, z: 1700 },
-  { id: 'bathroom-showerpipe', type: 'Shower system', label: 'Hansgrohe Activera S Showerpipe 240', description: 'Chrome riser with a Ø240 mm overhead shower, horizontal thermostat (centre 1200 mm above the floor) and a hand shower on a slider.', x: 5909, y: 465, z: 1250 },
-  { id: 'bathroom-drain', type: 'Shower drain', label: 'Easy Drain Multi 70 cm', description: '700 × 98 mm channel drain, brushed stainless perforated cover flush with the floor. Walk-in shower floor falls towards it.', x: 5904, y: 465, z: 20 },
-  { id: 'bathroom-screen', type: 'Shower screen', label: 'Royal walk-in RD.12.01.09', description: 'Fixed frameless clear glass, 900 mm wide (2000 mm high assumed), Royal-clear anti-limescale coating. Two chrome wall clamps and a chrome stabiliser bar.', x: 5534, y: 915, z: 1450 },
-  { id: 'bathroom-radiator', type: 'Towel radiator', label: 'Zehnder Zeta 160 × 60', description: 'White gloss (RAL 9016), 600 × 1600 mm (1674 mm with connections). Flat horizontal tubes in groups with towel gaps. Top about 2000 mm above the floor.', x: 4500, y: 2530, z: 1300 },
-  { id: 'toilet-wc', type: 'Shower toilet', label: 'Duravit SensoWash D-Neo Compact', description: 'Wall-hung shower toilet, white gloss ceramic, 378 × 575 × 405 mm, with seat and lid. Seat top 430 mm above the floor; cistern hidden in the 1200 mm false wall.', x: 5825, y: 5293, z: 470 },
-  { id: 'toilet-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 5293, z: 1080 },
-  { id: 'toilet-handbasin', type: 'Hand basin', label: 'Ideal Standard Tempo 37 × 21', description: 'Small wall-hung hand basin, white gloss ceramic, tap hole on the right. Top 900 mm above the floor. Chrome bottle trap (Solar 207115) with wall rosette and a Schell Comfort angle valve below.', x: 5070, y: 5716, z: 900 },
-  { id: 'toilet-tap', type: 'Basin tap', label: 'Ideal Standard Connect Air', description: 'Cold-only pillar tap, chrome. 126 mm tall, spout reach 115 mm, outlet 85 mm above the basin.', x: 4910, y: 5781, z: 1030 },

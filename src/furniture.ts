@@ -38,7 +38,7 @@ export const kitchenFurniture: Furniture[] = [
     rotation: 0, color: '#f2f0eb',
   },
   { id: 'kitchen-base-600-a', name: '600 mm base cabinet', kind: 'counter', x: 6048, y: 10516, width: 600, depth: 600, height: 930, plinthHeight: 130, topThickness: 20, rotation: 0, color: '#f2f0eb' },
-  { id: 'kitchen-base-800', name: '800 mm base cabinet', kind: 'counter', x: 6048, y: 11216, width: 600, depth: 800, height: 930, plinthHeight: 130, topThickness: 20, rotation: 0, color: '#f2f0eb' },
+  { id: 'kitchen-base-800', name: '800 mm base cabinet', kind: 'counter', x: 6048, y: 11216, width: 600, depth: 800, height: 930, plinthHeight: 130, topThickness: 20, sink: true, rotation: 0, color: '#f2f0eb' },
   { id: 'kitchen-base-600-b', name: '600 mm base cabinet', kind: 'counter', x: 6048, y: 11916, width: 600, depth: 600, height: 930, plinthHeight: 130, topThickness: 20, rotation: 0, color: '#f2f0eb' },
   { id: 'kitchen-right-filler', name: '19 mm right-end reserve', kind: 'box', x: 6048, y: 12225.5, width: 600, depth: 19, height: 930, rotation: 0, color: '#e6e3dc' },
 ];
@@ -73,6 +73,11 @@ export const defaultFurniture: Furniture[] = [
   ...([['nw', 940, 11255, 0], ['ne', 1840, 11255, 0], ['sw', 940, 12565, 180], ['se', 1840, 12565, 180]] as const).map(([id, x, y, rotation]): Furniture => (
     { id: `chair-${id}`, name: `dining chair ${id}`, kind: 'chair', x, y, width: 550, depth: 510, height: 760, rotation, color: '#d8b98a' })),
   { id: 'couch', name: 'couch', kind: 'sofa', x: 1510, y: 10070, width: 2180, depth: 1500, height: 720, rotation: 180, color: '#8c8f93', seatDepth: 900, chaiseWidth: 800, chaiseSide: 'left' },
+  // Tylko Tone TV stand, 200 x 46 x 35 cm in matt beige, against the couch-facing wall (wall face y 8196),
+  // centred at x 1510 and facing the couch.
+  { id: 'tv-stand', name: 'TV stand (Tylko Tone, beige)', kind: 'tvstand', x: 1510, y: 8196 + 230, width: 2000, depth: 460, height: 350, rotation: 0, color: '#c6bfb3' },
+  // Philips 75" Ambilight TV on the stand: 1660 x 934 mm panel, 55.7 mm thick, 954 mm high with its 20 mm feet (95.4 cm).
+  { id: 'tv', name: 'TV 75" (Philips Ambilight)', kind: 'tv', x: 1510, y: 8196 + 135, width: 1660, depth: 250, height: 954, elevation: 350, rotation: 0, color: '#16171a' },
   islandFurniture,
   ...islandStools(),
   ...kitchenFurniture,

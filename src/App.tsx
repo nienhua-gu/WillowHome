@@ -106,7 +106,15 @@ const loadWalkPreferences = (): WalkPreferences => {
 
 const migrateFurniture = (list?: Furniture[]): Furniture[] => {
   if (!list) return structuredClone(defaultFurniture);
-  return list.filter(f => f.id !== 'unlabeled');
+  const tvs = defaultFurniture.filter(d => d.kind === 'tvstand' || d.kind === 'tv');
+  // The TV and its stand are added (or refreshed: colour and size) without wiping the rest of the saved arrangement;
+  // their positions stay.
+  const kept = list.filter(f => f.id !== 'unlabeled').map(f => {
+    const d = tvs.find(t => t.id === f.id);
+    if (f.id === 'kitchen-base-800') return { ...f, sink: true };
+    return d ? { ...d, x: f.x, y: f.y, rotation: f.rotation } : f;
+  });
+  return [...kept, ...tvs.filter(d => !kept.some(k => k.id === d.id))];
 };
 
 const loadPlan = (): Plan => {
@@ -370,7 +378,7 @@ export default function App() {
 
   const addFurniture = (kind: Furniture['kind']) => {
     const id = `${kind}-${Date.now().toString(36)}`;
-    const base = { table: [1600, 900, 750], sofa: [2200, 1500, 720], counter: [600, 1200, 900], island: [1000, 2000, 930], cabinet: [1200, 450, 550], box: [600, 600, 600], tall: [600, 600, 2590], chair: [550, 510, 760], stool: [430, 430, 900], bed: [1900, 1900, 1000], nightstand: [400, 350, 200], wardrobe: [2000, 600, 2360], shelf: [250, 2000, 40], sideboard: [1920, 430, 860] }[kind];
+    const base = { table: [1600, 900, 750], sofa: [2200, 1500, 720], counter: [600, 1200, 900], island: [1000, 2000, 930], cabinet: [1200, 450, 550], box: [600, 600, 600], tall: [600, 600, 2590], chair: [550, 510, 760], stool: [430, 430, 900], bed: [1900, 1900, 1000], nightstand: [400, 350, 200], wardrobe: [2000, 600, 2360], shelf: [250, 2000, 40], sideboard: [1920, 430, 860], tvstand: [2000, 460, 350], tv: [1660, 250, 954] }[kind];
     setPlan(p => ({ ...p, furniture: [...p.furniture, { id, name: kind, kind, x: 3000, y: 10500, width: base[0], depth: base[1], height: base[2], rotation: 0, color: '#9a9a9a', ...(kind === 'nightstand' ? { elevation: 600 } : {}), ...(kind === 'sofa' ? { seatDepth: 900, chaiseWidth: 800, chaiseSide: 'left' as const } : {}) }] }));
     setSelectedId(id);
   };
@@ -395,6 +403,17 @@ export default function App() {
     return { left: d.left - hw, right: d.right - hw, up: d.up - hd, down: d.down - hd };
   })() : null;
 
+  const [copied, setCopied] = useState(false);
+  // Copies the current camera as JSON, in plan mm (z = height above the garden) and radians. yaw 0 looks north (-y), pi looks south.
+  const copyCamera = () => {
+    const r = (n: number, d = 0) => +n.toFixed(d);
+    const cam = mode === 'neighbourhood'
+      ? { mode, x: r(fly.x), y: r(fly.y), z: r(fly.z), yaw: r(fly.yaw, 3), pitch: r(fly.pitch, 3) }
+      : { mode, x: r(player.x), y: r(player.y), z: r(eyeHeight), yaw: r(player.yaw, 3), pitch: r(player.pitch ?? 0, 3) };
+    const text = JSON.stringify({ ...cam, fov, date: daylight.date, hour: daylight.hour });
+    navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  };
+
   return (
     <div className="app">
       <aside>
@@ -404,6 +423,7 @@ export default function App() {
             <button key={m} className={mode === m ? 'active' : ''} onClick={() => setMode(m)}>{m === 'room' ? 'Room' : 'Neighbourhood'}</button>
           ))}
         </div>
+        <button className="copy-camera" onClick={copyCamera}>{copied ? 'Copied ✓' : 'Copy camera (x, y, z, yaw, pitch)'}</button>
         {mode === 'neighbourhood' ? (
           <>
             <p className="muted">Campus from the situatietekening (1:500). Your unit is on storey {building.unitFloor} of Willow III. Willow III's storey count is a placeholder. Double-click the map to move the camera there.</p>

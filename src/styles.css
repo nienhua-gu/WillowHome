@@ -1,7 +1,10 @@
 * { box-sizing: border-box; }
+html, body { overflow: hidden; }
 body { margin: 0; font-family: system-ui, sans-serif; color: #222; }
-.app { display: flex; height: 100vh; }
-aside { width: 320px; padding: 16px; overflow: auto; border-right: 1px solid #ddd; background: #fafafa; }
+.app { display: flex; height: 100vh; overflow: hidden; }
+/* No scrollbars in the editor: the sidebar flows into two columns instead of scrolling. */
+aside { width: 600px; flex: none; padding: 12px 16px; overflow: hidden; column-count: 2; column-gap: 20px; column-fill: auto; border-right: 1px solid #ddd; background: #fafafa; }
+aside > *, aside .panel { break-inside: avoid; }
 aside h1 { font-size: 18px; margin: 0 0 8px; }
 aside h2 { font-size: 14px; margin: 16px 0 6px; }
 aside label { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: 13px; }
@@ -95,41 +98,62 @@ svg { min-width: 0; }
 /* ── Hotspot dots ─────────────────────────────────────────────────────────── */
 .hotspot-dot {
   position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  width: 0;
+  height: 0;
   z-index: 10;
 }
-.hotspot-dot__ring {
-  display: block;
-  width: 12px;
+/* A white dot that grows into a pill, the label unfolding inside it. */
+.hotspot-dot__pill {
+  position: absolute;
+  left: -6px;
+  top: 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
   height: 12px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.9);
-  box-shadow: 0 0 0 3px rgba(255,255,255,0.35), 0 2px 8px rgba(0,0,0,0.3);
-  flex-shrink: 0;
-  transition: width 0.18s, height 0.18s, box-shadow 0.18s;
-}
-.hotspot-dot--expanded .hotspot-dot__ring {
-  width: 16px;
-  height: 16px;
-  box-shadow: 0 0 0 4px rgba(255,255,255,0.45), 0 3px 12px rgba(0,0,0,0.35);
-}
-.hotspot-dot__label {
+  max-width: 12px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 999px;
   background: rgba(255,255,255,0.92);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.35), 0 2px 8px rgba(0,0,0,0.3);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: max-width 0.45s cubic-bezier(.22,.8,.24,1), height 0.3s cubic-bezier(.22,.8,.24,1),
+    padding 0.3s cubic-bezier(.22,.8,.24,1), left 0.3s cubic-bezier(.22,.8,.24,1), box-shadow 0.3s;
+}
+.hotspot-dot--expanded .hotspot-dot__pill {
+  left: -14px;
+  height: 28px;
+  max-width: 320px;
+  padding: 0 12px;
+  box-shadow: 0 0 0 4px rgba(255,255,255,0.3), 0 3px 12px rgba(0,0,0,0.35);
+}
+.hotspot-dot__model {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  vertical-align: bottom;
+  font-weight: 500;
+  color: #555;
+  transition: max-width 0.5s cubic-bezier(.22,.8,.24,1);
+}
+.hotspot-dot--expanded .hotspot-dot__model { max-width: 280px; transition-delay: 0.45s; }
+.hotspot-dot__label {
   color: #111;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  padding: 4px 10px;
-  border-radius: 20px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
   white-space: nowrap;
-  pointer-events: none;
-  backdrop-filter: blur(4px);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.25s ease 0s, transform 0.4s cubic-bezier(.22,.8,.24,1) 0s;
+}
+.hotspot-dot--expanded .hotspot-dot__label {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.12s;
 }
 
 /* ── Hotspot card ─────────────────────────────────────────────────────────── */
@@ -178,3 +202,17 @@ svg { min-width: 0; }
   text-decoration: none;
 }
 .hotspot-card__link:hover { text-decoration: underline; }
+.viewer-root .walk { flex: 1; border-left: none; width: 100%; height: 100%; }
+
+/* Viewer intro: letterbox, titles and fade-through-black */
+.intro-title { position: absolute; left: 0; right: 0; z-index: 6; text-align: center; color: #fff; text-transform: uppercase; font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-weight: 300; pointer-events: none; white-space: nowrap; opacity: 0; filter: blur(8px); text-shadow: 0 2px 40px rgba(0, 0, 0, 0.55); transition: opacity 2s ease, letter-spacing 9s linear, filter 2s ease; }
+.intro-title.on { opacity: 1; filter: blur(0); }
+.intro-title--big { top: 44%; font-size: clamp(20px, 4.4vw, 96px); letter-spacing: 0.2em; padding-left: 0.2em; }
+.intro-title--big.on { letter-spacing: 0.28em; }
+.intro-title--willow { top: 40%; font-size: clamp(32px, 7.5vw, 160px); letter-spacing: 0.3em; padding-left: 0.3em; font-weight: 200; }
+.intro-title--willow.on { letter-spacing: 0.4em; }
+.intro-veil { position: absolute; inset: 0; background: #000; z-index: 7; opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
+.intro-veil.on { opacity: 1; }
+.intro-skip { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: none; border: 1px solid rgba(255, 255, 255, 0.4); color: rgba(255, 255, 255, 0.75); padding: 4px 14px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
+.intro-skip:hover { color: #fff; border-color: #fff; }
+.copy-camera { width: 100%; margin: 8px 0; padding: 6px 10px; cursor: pointer; }

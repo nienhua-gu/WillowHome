@@ -77,32 +77,32 @@ export function bed(f: Furniture) {
   box('duvet-fold', -hw + 20, duvetStart, hw - 20, duvetStart + f.depth * 0.09, puffH, puffH + 30, duvetMat, 18);
 
   // Two fluffy white pillows
-  const pw = f.width * 0.37, pd = f.depth * 0.13, pz0 = matTop + 5, pz1 = matTop + 90;
-  for (const px of [-f.width * 0.22, f.width * 0.22]) {
+  const pw = f.width * 0.43, pd = f.depth * 0.17, pz0 = matTop + 5, pz1 = matTop + 130;
+  for (const px of [-f.width * 0.235, f.width * 0.235]) {
     const py = -hd + f.depth * 0.1;
     box('pillow', px - pw / 2, py, px + pw / 2, py + pd, pz0, pz1, linen, 50);
     // Slight puff on top
     box('pillow-top', px - pw / 2 + 15, py + 10, px + pw / 2 - 15, py + pd - 10, pz1 - 5, pz1 + 20, linen, 40);
   }
   // Accent cushion in centre
-  const acy = -hd + f.depth * 0.14;
+  const acy = -hd + f.depth * 0.2;
   box('cushion', -100, acy, 100, acy + f.depth * 0.1, matTop + 5, matTop + 80, fabric, 35);
 
-  // Two black metal headboard brackets (posts)
-  const bracketX = [-hw * 0.42, hw * 0.42] as const;
-  for (let i = 0; i < 2; i++) {
-    const bx = bracketX[i];
-    const geo = new THREE.BoxGeometry(18 * M, HB_H * M, 18 * M);
-    const br = new THREE.Mesh(geo, metal);
-    br.name = `bracket-${i}`;
-    br.position.set(bx * M, HB_H / 2 * M, (-hd + 30) * M);
-    br.castShadow = true;
-    g.add(br);
-  }
-
-  // Upholstered headboard panel — generously rounded, light grey
-  const hbW = f.width - 60, hbD = 100, hbBot = 320;
-  box('headboard', -hbW / 2, -hd + 30 - hbD, hbW / 2, -hd + 30, hbBot, HB_H - 20, fabric, 55);
+  // Upholstered headboard: a thick padded panel reclined ~10° back toward the wall so you can lean against it.
+  // Its bottom edge sits just behind the pillows, buried in the mattress, and its top leans against the wall.
+  const tilt = 10 * Math.PI / 180, hbThk = 90, hbBot = 320;
+  const hbLen = (HB_H - 15 - hbBot) / Math.cos(tilt);
+  const hbW = f.width - 60;
+  const fy = -hd + 195; // plan y of the panel's lower front edge
+  const dirY = -Math.sin(tilt), dirZ = Math.cos(tilt); // up along the panel
+  const nY = -Math.cos(tilt), nZ = -Math.sin(tilt); // out of the back face, toward the wall
+  const cy = fy + dirY * hbLen / 2 + nY * hbThk / 2, cz = hbBot + dirZ * hbLen / 2 + nZ * hbThk / 2;
+  const panel = new THREE.Mesh(new RoundedBoxGeometry(hbW * M, hbLen * M, hbThk * M, 4, 40 * M), fabric);
+  panel.name = 'headboard';
+  panel.position.set(0, cz * M, cy * M);
+  panel.rotation.x = -tilt;
+  panel.castShadow = panel.receiveShadow = true;
+  g.add(panel);
 
   return g;
 }

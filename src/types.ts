@@ -17,6 +17,7 @@ export type Opening = {
   sill?: number;
   swing?: 'left' | 'right';
   side?: 1 | -1;
+  openDeg?: number; // door swing angle when open (default 90°), in every view
 };
 
 export type FixtureKind =
@@ -36,7 +37,7 @@ export type Fixture = {
 export type Furniture = {
   id: string;
   name: string;
-  kind: 'table' | 'sofa' | 'counter' | 'island' | 'cabinet' | 'box' | 'tall' | 'chair' | 'stool' | 'bed' | 'nightstand' | 'wardrobe' | 'shelf' | 'sideboard';
+  kind: 'table' | 'sofa' | 'counter' | 'island' | 'cabinet' | 'box' | 'tall' | 'chair' | 'stool' | 'bed' | 'nightstand' | 'wardrobe' | 'shelf' | 'sideboard' | 'tvstand' | 'tv';
   x: number; // centre of the bounding box, mm
   y: number;
   width: number; // along local x
@@ -52,6 +53,7 @@ export type Furniture = {
   seatingDepth?: number; // open island overhang on the seating side, mm
   endPanelThickness?: number; // island support panels at the ends, mm
   hobSide?: 'plan-top' | 'plan-bottom';
+  sink?: boolean; // counter: inset single-bowl sink with a tap at the wall side
   seatDepth?: number; // sofa: depth of the main seat section
   chaiseWidth?: number; // sofa: width of the chaise leg of the L
   chaiseSide?: 'left' | 'right';
@@ -89,13 +91,15 @@ export type PendantRail = {
   b: Pt;
   bottom: number; // underside of each globe above the floor, mm
   globeDiameter: number;
+  globeHeight?: number; // shade height, mm (defaults to the diameter, i.e. a sphere)
   dimmer: number; // normalized output, from 0 to 1
 };
 
 // Interactive label shown as a floating dot in the 3D view.
 export type Hotspot = {
   id: string;
-  label: string;
+  type: string; // product type, shown on the collapsed dot (e.g. Dishwasher)
+  label: string; // model / name, shown once expanded
   description: string;
   link?: { text: string; url: string };
   // World position in plan coordinates (mm). z is height above floor.
@@ -117,6 +121,20 @@ export type WallArt = {
   imageUrl: string;
   frameColor?: number; // hex; defaults to black
   frameThickness?: number; // mm; defaults to 40
+};
+
+// Chinese hanging scroll (brocade mount, blank paper panel). Same wall conventions as WallArt.
+export type WallScroll = {
+  id: string;
+  x: number;
+  wallY: number;
+  facing: 1 | -1;
+  width: number;
+  height: number; // whole scroll, mm
+  bottom: number; // height of the scroll's bottom edge above the floor, mm
+  textureUrl: string; // brocade pattern, tiled
+  writingDx?: number; // shift of the calligraphy along plan x (mm, + = east), default 0
+  writingUrl?: string; // vertical calligraphy, centred on the paper (its background matches the paper colour)
 };
 
 // Wall-mounted projection screen, positioned by its plan centre and image bottom.
