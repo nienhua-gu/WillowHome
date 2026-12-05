@@ -50,12 +50,6 @@ export const kitchenShelves: Furniture[] = [1450, 1850].map((elevation, i) => ({
   elevation, rotation: 0, color: '#d8b98a',
 }));
 
-export function migrateKitchenShelves(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 11) return list;
-  const ids = new Set(list.map(f => f.id));
-  return [...list, ...structuredClone(kitchenShelves.filter(f => !ids.has(f.id)))];
-}
-
 // Island placement relative to the kitchen side run: the island's bottom edge lines up with
 // the run's bottom end, with 1000 mm clear between the island top and the side worktop.
 export const ISLAND_AISLE = 1000;
@@ -64,14 +58,6 @@ const kitchenRunEnd = Math.max(...kitchenFurniture.map(f => f.y + f.depth / 2));
 islandFurniture.x = kitchenRunFront - ISLAND_AISLE - islandFurniture.width / 2;
 islandFurniture.y = kitchenRunEnd - islandFurniture.depth / 2;
 
-// Move the island once to the aligned position; later edits are kept.
-export function migrateIslandPosition(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 8) return list;
-  return list.map(f => f.id === 'island' && f.kind === 'island'
-    ? { ...f, x: islandFurniture.x, y: islandFurniture.y, rotation: 0 }
-    : f);
-}
-
 // Three counter stools on the island's seat (window) side, 600 mm apart, tucked partly under the overhang.
 export function islandStools(island: Furniture = islandFurniture): Furniture[] {
   const x = island.x - island.width / 2 - 50;
@@ -79,14 +65,6 @@ export function islandStools(island: Furniture = islandFurniture): Furniture[] {
     { id: `stool-${id}`, name: `counter stool ${id}`, kind: 'stool', x, y: island.y + dy, width: 430, depth: 430, height: 900, rotation: 270, color: '#d8b98a' }));
 }
 
-// Add the counter stools once, next to wherever the saved island stands.
-export function migrateIslandStools(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 10) return list;
-  const island = list.find(f => f.id === 'island' && f.kind === 'island' && f.rotation === 0);
-  if (!island) return list;
-  const ids = new Set(list.map(f => f.id));
-  return [...list, ...islandStools(island).filter(f => !ids.has(f.id))];
-}
 // Living room layout from the owner's sketch, converted at 8.13 mm/px using the
 // room's inner wall faces (x 0..6348, y 8196..12990) as reference.
 export const defaultFurniture: Furniture[] = [
@@ -104,80 +82,6 @@ export const defaultFurniture: Furniture[] = [
   ...bedroomFurniture,
 ];
 
-// Shift the dining set 100 mm toward the bottom wall once; leave the couch and later edits alone.
-export function migrateDiningPosition(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 12) return list;
-  const ids = new Set(['dining', 'chair-nw', 'chair-ne', 'chair-sw', 'chair-se']);
-  return list.map(f => ids.has(f.id) ? { ...f, y: f.y + 100 } : f);
-}
-
-// Seed the bedroom once for older saves, retaining edits and any matching IDs.
-// Versioned saves must not resurrect furniture that the owner has deleted.
-export function migrateBedroomFurniture(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 1) return list;
-  const ids = new Set(list.map(f => f.id));
-  return [...list, ...structuredClone(bedroomFurniture.filter(f => !ids.has(f.id)))];
-}
-
-// Update the previous default once, without replacing custom placements or sizes.
-export function migrateCouchPosition(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 2) return list;
-  return list.map(f => f.id === 'couch' && f.x === 1510 && f.y === 9840 && f.rotation === 180
-    ? { ...f, y: 10070 }
-    : f);
-}
-
-// Raise bedside cabinets still at the previous default height; custom heights are kept.
-export function migrateNightstandHeight(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 3) return list;
-  return list.map(f => f.id.startsWith('bedside-sk1-') && f.elevation === 350 ? { ...f, elevation: 600 } : f);
-}
-
-// Replace the legacy kitchen pieces (one generic counter plus a plain tall unit) with the
-// dimensioned cabinet run. Earlier versions skipped moved pieces and still marked the save
-// as migrated, so any legacy piece is upgraded. Saves that already have the new run are kept.
-export function migrateKitchenLayout(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 7) return list;
-  const isLegacy = (f: Furniture) => f.id === 'kitchen' || (f.id === 'kitchen-tall' && !f.sections?.length);
-  const hasLegacy = list.some(isLegacy);
-  // Pre-split saves had one generic 3 m kitchen-side counter and no tall-unit ID.
-  if (!hasLegacy && !(version < 3 && !list.some(f => f.id === 'kitchen-tall'))) return list;
-  const kept = list.filter(f => !isLegacy(f));
-  const ids = new Set(kept.map(f => f.id));
-  return [...kept, ...structuredClone(kitchenFurniture.filter(f => !ids.has(f.id)))];
-}
-// Version 5 skipped moved/resized legacy islands, then marked those saves as migrated.
-// Apply the requested island design while retaining placement and finish. Never
-// resurrect a deleted island or replace one already using the new island model.
-export function migrateIslandLayout(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 6) return list;
-  return list.map(f => {
-    if (f.id !== 'island' || f.kind !== 'counter') return f;
-    return {
-      ...structuredClone(islandFurniture),
-      x: f.x,
-      y: f.y,
-      rotation: f.rotation,
-      color: f.color,
-      ...(f.elevation !== undefined ? { elevation: f.elevation } : {}),
-    };
-  });
-}
-
-// Upgrade the bedroom cabinet block to the detailed sideboard model.
-export function migrateCabinetToSideboard(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 13) return list;
-  return list.map(f => f.id === 'cabinet'
-    ? { ...f, name: 'sideboard', kind: 'sideboard' as const, width: 1920, depth: 430, height: 860, color: '#f5f4f2' }
-    : f);
-}
-
-// Move the living-room cabinet once to bedroom 1, against the wall opposite the foot of the bed.
-export function migrateCabinetToBedroom(list: Furniture[], version = 0): Furniture[] {
-  if (version >= 9) return list;
-  const moved = defaultFurniture.find(f => f.id === 'cabinet')!;
-  return list.map(f => f.id === 'cabinet' ? { ...f, x: moved.x, y: moved.y, rotation: moved.rotation } : f);
-}
 export type Rect = { x0: number; y0: number; x1: number; y1: number };
 
 // Footprint parts in local coordinates (centre = origin, back of a sofa on -y).

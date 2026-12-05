@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Fixture, Furniture, Opening, Plan, Pt, Wall } from './types';
-import { defaultFurniture, FURNITURE_VERSION, localParts, migrateBedroomFurniture, migrateCabinetToBedroom, migrateCabinetToSideboard, migrateCouchPosition, migrateDiningPosition, migrateIslandLayout, migrateIslandPosition, migrateIslandStools, migrateKitchenLayout, migrateKitchenShelves, migrateNightstandHeight } from './furniture';
+import { defaultFurniture, FURNITURE_VERSION, localParts } from './furniture';
 import { building, ceilingLedCoves, defaultPlan, pendantRails, projectionScreens, trackLights, underlay } from './plan';
 import SiteMap from './SiteMap';
 import { sanitaryFootprints } from './sanitary';
@@ -104,26 +104,9 @@ const loadWalkPreferences = (): WalkPreferences => {
   }
 };
 
-// Older saves have the kitchen side as one 300 cm counter; split it into tall unit + worktop.
-const migrateFurniture = (list?: Furniture[], version = 0): Furniture[] => {
+const migrateFurniture = (list?: Furniture[]): Furniture[] => {
   if (!list) return structuredClone(defaultFurniture);
-  list = list.filter(f => f.id !== 'unlabeled');
-  list = migrateDiningPosition(list, version);
-  // Saves from before the dining chairs: take over the new couch / table layout and add the chairs.
-  if (!list.some(f => f.kind === 'chair')) {
-    const fresh = (id: string) => structuredClone(defaultFurniture.find(f => f.id === id)!);
-    list = [...list.map(f => (f.id === 'couch' || f.id === 'dining' ? fresh(f.id) : f)), ...structuredClone(defaultFurniture.filter(f => f.kind === 'chair'))];
-  }
-  // The couch follows the supplier's drawing: 720 mm overall height.
-  list = list.map(f => (f.id === 'couch' && f.height === 800 ? { ...f, height: 720 } : f));
-  // Plain chairs became oak Wishbone chairs with their real size.
-  list = list.map(f => (f.kind === 'chair' && f.width === 450 && f.depth === 500 ? { ...f, width: 550, depth: 510, height: 760, color: '#d8b98a' } : f));
-  // The dining table changed from dark walnut to light oak.
-  list = list.map(f => (f.id === 'dining' && f.color === '#8a6a4a' ? { ...f, color: '#d8b98a' } : f));
-  list = migrateNightstandHeight(migrateCouchPosition(migrateBedroomFurniture(list, version), version), version);
-  list = migrateIslandPosition(migrateIslandLayout(migrateKitchenLayout(list, version), version), version);
-  list = migrateKitchenShelves(migrateIslandStools(migrateCabinetToBedroom(list, version), version), version);
-  return migrateCabinetToSideboard(list, version);
+  return list.filter(f => f.id !== 'unlabeled');
 };
 
 const loadPlan = (): Plan => {
@@ -133,7 +116,7 @@ const loadPlan = (): Plan => {
       const saved = JSON.parse(raw);
       return {
         ...structuredClone(defaultPlan),
-        furniture: migrateFurniture(saved.furniture, saved.furnitureVersion),
+        furniture: migrateFurniture(saved.furniture),
       };
     }
   } catch { /* ignore corrupted storage */ }
@@ -399,7 +382,7 @@ export default function App() {
   const importJson = (file: File) => file.text().then(t => {
     const saved = JSON.parse(t);
     if (Array.isArray(saved.furniture)) {
-      setPlan(p => ({ ...p, furniture: migrateFurniture(saved.furniture, saved.furnitureVersion) }));
+      setPlan(p => ({ ...p, furniture: migrateFurniture(saved.furniture) }));
       setSelectedId(null);
     }
   });
