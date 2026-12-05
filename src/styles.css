@@ -91,3 +91,90 @@ svg { min-width: 0; }
 .measure-line { stroke: #e63; stroke-width: 25; stroke-dasharray: 80 40; fill: none; }
 .measure-dot { fill: #e63; stroke: #fff; stroke-width: 25; }
 .measure-label { fill: #e63; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 60; }
+
+/* ── Hotspot dots ─────────────────────────────────────────────────────────── */
+.hotspot-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+}
+.hotspot-dot__ring {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.9);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.35), 0 2px 8px rgba(0,0,0,0.3);
+  flex-shrink: 0;
+  transition: width 0.18s, height 0.18s, box-shadow 0.18s;
+}
+.hotspot-dot--expanded .hotspot-dot__ring {
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 0 0 4px rgba(255,255,255,0.45), 0 3px 12px rgba(0,0,0,0.35);
+}
+.hotspot-dot__label {
+  background: rgba(255,255,255,0.92);
+  color: #111;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 4px 10px;
+  border-radius: 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+/* ── Hotspot card ─────────────────────────────────────────────────────────── */
+.hotspot-card {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 24px));
+  background: rgba(255,255,255,0.96);
+  backdrop-filter: blur(12px);
+  border-radius: 12px;
+  padding: 16px 18px 14px;
+  width: 240px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.22);
+  z-index: 20;
+  pointer-events: auto;
+}
+.hotspot-card__close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  background: none;
+  border: none;
+  font-size: 14px;
+  color: #888;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+.hotspot-card__close:hover { color: #333; }
+.hotspot-card__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111;
+  margin-bottom: 6px;
+  padding-right: 20px;
+}
+.hotspot-card__desc {
+  font-size: 12px;
+  color: #444;
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+.hotspot-card__link {
+  font-size: 12px;
+  font-weight: 600;
+  color: #17f;
+  text-decoration: none;
+}
+.hotspot-card__link:hover { text-decoration: underline; }

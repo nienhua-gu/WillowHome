@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -16,16 +16,16 @@ import GlbDebugPanel from './scene/site/GlbDebugPanel';
 import { buildSite } from './scene/site/index';
 import { type Door, type DoorMode, buildScene, collide, collisionSegments, doorSegments, setCeilingLights } from './scene/unit';
 import { setHorizontalFov, toggleFullscreen } from './scene/view';
-import type { Plan } from './types';
+import type { Hotspot, Plan } from './types';
 export type { Daylight } from './scene/lighting';
 export type { DoorMode } from './scene/unit';
 
 export type Player = { x: number; y: number; yaw: number; pitch?: number }; // plan mm, yaw/pitch radians
 export type FlyCamera = { x: number; y: number; z: number; yaw: number; pitch: number }; // plan mm, z is height
 export type ViewMode = 'room' | 'neighbourhood';
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[] };
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH }: Props) {
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [] }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   const gtaoRef = useRef<GTAOPass | null>(null);
@@ -236,6 +236,15 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
       sky.position.copy(camera.position);
       if (s.highQuality) composer.render();
       else renderer.render(scene, camera);
+      // Project hotspot world positions to screen for the overlay.
+      {
+        const W = el.clientWidth, H = el.clientHeight;
+        const projected = hotspotsRef.current.map(h => {
+          const v = new THREE.Vector3(h.x * M, h.z * M, h.y * M).project(camera);
+          return { id: h.id, sx: (v.x * 0.5 + 0.5) * W, sy: (-v.y * 0.5 + 0.5) * H, behind: v.z > 1 };
+        });
+        screenHotspotsRef.current = projected;
+      }
       if (now - lastReport > 80) {
         lastReport = now;
         if (s.mode === 'room') s.onMove({ ...p, pitch: s.pitch });
@@ -387,12 +396,30 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     if (sceneRef.current) sceneRef.current.renderer.shadowMap.needsUpdate = true;
   }, [plan, showFurniture, mode, highQuality, lightsOn, doorModes, daylight]);
 
+  // Hotspot projected screen positions, updated from tick loop.
+  type ScreenHotspot = { id: string; sx: number; sy: number; behind: boolean };
+  const screenHotspotsRef = useRef<ScreenHotspot[]>([]);
+  const [screenHotspots, setScreenHotspots] = useState<ScreenHotspot[]>([]);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const hotspotsRef = useRef(hotspots);
+  hotspotsRef.current = hotspots;
+
+  useEffect(() => {
+    const id = setInterval(() => setScreenHotspots([...screenHotspotsRef.current]), 66);
+    return () => clearInterval(id);
+  }, []);
+
+  const dismissActive = useCallback(() => setActiveId(null), []);
+
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     const sync = () => setFullscreen(document.fullscreenElement === host.current);
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
   }, []);
+
+  const activeHotspot = activeId ? hotspots.find(h => h.id === activeId) : null;
 
   return (
     <div className="walk" ref={host}>
@@ -402,6 +429,44 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         ? 'Click here, then WASD / arrows to fly · E / Space up · Q / C down · drag to look · Shift for speed · F full screen'
         : 'Click here, then WASD / arrows to walk · drag to look · click a door to open/close · Shift to run · F full screen · double-click the 2D map to teleport'}</div>
       {mode === 'neighbourhood' && <GlbDebugPanel />}
+
+      {/* Hotspot dots overlay */}
+      {screenHotspots.filter(s => !s.behind).map(s => {
+        const h = hotspots.find(h => h.id === s.id)!;
+        const hovered = hoveredId === s.id;
+        const active  = activeId  === s.id;
+        return (
+          <div
+            key={s.id}
+            className={`hotspot-dot${hovered || active ? ' hotspot-dot--expanded' : ''}`}
+            style={{ left: s.sx, top: s.sy }}
+            onPointerEnter={() => setHoveredId(s.id)}
+            onPointerLeave={() => setHoveredId(null)}
+            onClick={e => { e.stopPropagation(); setActiveId(active ? null : s.id); }}
+          >
+            <span className="hotspot-dot__ring" />
+            {(hovered || active) && <span className="hotspot-dot__label">{h.label}</span>}
+          </div>
+        );
+      })}
+
+      {/* Active hotspot card */}
+      {activeHotspot && (() => {
+        const s = screenHotspots.find(s => s.id === activeId);
+        if (!s) return null;
+        return (
+          <div className="hotspot-card" style={{ left: s.sx, top: s.sy }} onClick={e => e.stopPropagation()}>
+            <button className="hotspot-card__close" onClick={dismissActive}>✕</button>
+            <div className="hotspot-card__title">{activeHotspot.label}</div>
+            <div className="hotspot-card__desc">{activeHotspot.description}</div>
+            {activeHotspot.link && (
+              <a className="hotspot-card__link" href={activeHotspot.link.url} target="_blank" rel="noreferrer">
+                {activeHotspot.link.text} →
+              </a>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

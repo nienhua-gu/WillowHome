@@ -200,7 +200,7 @@ const TRACK_Y = 12990 - TRACK_WALL_DISTANCE;
 export const trackLights: TrackLight[] = [{
   id: 'track-woon', a: { x: 1190, y: TRACK_Y }, b: { x: 4448, y: TRACK_Y },
   // Dining table centre, midpoint between the table and island spots, and island centre.
-  headPositions: [{ x: 1390, y: TRACK_Y, aimHeight: 1850 }, { x: 2819, y: TRACK_Y }, { x: 4248, y: TRACK_Y }],
+  headPositions: [{ x: 1390, y: TRACK_Y }, { x: 2819, y: TRACK_Y }, { x: 4248, y: TRACK_Y }],
   wallNormal: { x: 0, y: 1 }, wallDistance: TRACK_WALL_DISTANCE, aimHeight: 1560,
 }];
 
@@ -217,11 +217,33 @@ export const pendantRails: PendantRail[] = [{
   bottom: 1600, globeDiameter: 180, dimmer: 0.8,
 }];
 
+export const hotspots: import('./types').Hotspot[] = [
+  {
+    id: 'cornflowers',
+    label: 'Cornflowers',
+    description: 'Risograph print by M. Möllard. Bold blue cornflowers on a dusty pink ground.',
+    link: { text: 'View print', url: 'https://www.mmollard.com' },
+    x: 1390, y: 12900, z: 1700,
+  },
+  {
+    id: 'sideboard',
+    label: 'Sideboard',
+    description: 'Scandinavian sideboard, 192 × 43 × 86 cm. White lacquered body, solid oak top and angled legs.',
+    x: 1750, y: 3100, z: 900,
+  },
+  {
+    id: 'bed',
+    label: 'Bed',
+    description: '180 × 200 cm solid oak frame with upholstered headboard. Lying height 40 cm, headboard 93 cm.',
+    x: 1750, y: 1000, z: 1000,
+  },
+];
+
 // Cornflowers print (M. Möllard), 700 × 1000 mm canvas in a 40 mm black frame, hung on the
 // bottom party wall (inner face y 12990) centred above the dining table.
 export const wallArts: import('./types').WallArt[] = [{
   id: 'cornflowers', x: 1390, wallY: 12990, facing: -1,
-  width: 700, height: 1000, bottom: 1200,
+  width: 700, height: 1000, bottom: 950,
   imageUrl: '/paintings/cornflowers.webp',
 }];
 

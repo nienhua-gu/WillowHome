@@ -92,6 +92,18 @@ export type PendantRail = {
   dimmer: number; // normalized output, from 0 to 1
 };
 
+// Interactive label shown as a floating dot in the 3D view.
+export type Hotspot = {
+  id: string;
+  label: string;
+  description: string;
+  link?: { text: string; url: string };
+  // World position in plan coordinates (mm). z is height above floor.
+  x: number;
+  y: number;
+  z: number;
+};
+
 // Framed painting hung on a wall. x/wallY are plan coordinates (mm); facing is +1 when the
 // wall faces toward larger plan-y values (top walls) or -1 for bottom walls.
 export type WallArt = {

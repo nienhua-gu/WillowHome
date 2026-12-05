@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Fixture, Furniture, Opening, Plan, Pt, Wall } from './types';
 import { defaultFurniture, FURNITURE_VERSION, localParts } from './furniture';
-import { building, ceilingLedCoves, defaultPlan, pendantRails, projectionScreens, trackLights, underlay } from './plan';
+import { building, ceilingLedCoves, defaultPlan, hotspots, pendantRails, projectionScreens, trackLights, underlay } from './plan';
 import SiteMap from './SiteMap';
 import { sanitaryFootprints } from './sanitary';
 import Walk3D, { type Daylight, type DoorMode, type FlyCamera, type Player, type ViewMode } from './Walk3D';
@@ -578,7 +578,7 @@ export default function App() {
         })()}
       </svg>
       )}
-      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} tileUrl={TILE_PRESETS[tileIdx].src} tileW={TILE_PRESETS[tileIdx].w} tileH={TILE_PRESETS[tileIdx].h} />}
+      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} tileUrl={TILE_PRESETS[tileIdx].src} tileW={TILE_PRESETS[tileIdx].w} tileH={TILE_PRESETS[tileIdx].h} hotspots={hotspots} />}
     </div>
   );
 }
