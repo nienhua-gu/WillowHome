@@ -27,7 +27,13 @@ export function campusTrees(
   const resolvedCrown = crownMat ?? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const useColor = !crownMat;
 
-  const allTrees = [...trees, ...canalTrees];
+  // Exclude campus-interior trees that duplicate the GLB developer trees.
+  // Keep perimeter trees: western road (x < −145000), eastern road (x > 15000),
+  // northern boundary (y > 55000), southern boundary (y < −90000).
+  const perimeterTrees = trees.filter(t =>
+    t.x < -145000 || t.x > 15000 || t.y > 55000 || t.y < -90000,
+  );
+  const allTrees = [...perimeterTrees, ...canalTrees];
 
   // Assign each tree a shape type via hash, then count per type.
   const types = allTrees.map((_, i) => hash01(i * 13 + 7) < 0.45 ? 'flat' : 'round') as ('round' | 'flat')[];
