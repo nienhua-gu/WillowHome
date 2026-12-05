@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bikeLane, footpaths, groundRise, jetty, jettyPath, pavement, siteImage, southRoad, water } from '../../siteData';
+import { bikeLane, groundRise, jetty, pavement, siteImage, southRoad, water } from '../../siteData';
 import type { Pt } from '../../types';
 import { M, nonzeroShapes, toShape } from '../core';
 import { grassMaterial } from '../materials';
@@ -25,7 +25,7 @@ export function lawnAndPaving() {
     mesh.receiveShadow = true;
     return mesh;
   };
-  g.add(paving(pavement, 0xd6d1c8, -0.04, -1), paving([...footpaths, jettyPath], 0xe2d6b8, -0.03, -2));
+  g.add(paving(pavement, 0xd6d1c8, -0.04, -1));
   return g;
 }
 
