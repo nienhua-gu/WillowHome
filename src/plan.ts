@@ -200,7 +200,7 @@ const TRACK_Y = 12990 - TRACK_WALL_DISTANCE;
 export const trackLights: TrackLight[] = [{
   id: 'track-woon', a: { x: 1190, y: TRACK_Y }, b: { x: 4448, y: TRACK_Y },
   // Dining table centre, midpoint between the table and island spots, and island centre.
-  headPositions: [{ x: 1390, y: TRACK_Y }, { x: 2819, y: TRACK_Y }, { x: 4248, y: TRACK_Y }],
+  headPositions: [{ x: 1390, y: TRACK_Y, aimHeight: 1850 }, { x: 2819, y: TRACK_Y }, { x: 4248, y: TRACK_Y }],
   wallNormal: { x: 0, y: 1 }, wallDistance: TRACK_WALL_DISTANCE, aimHeight: 1560,
 }];
 
@@ -221,7 +221,7 @@ export const pendantRails: PendantRail[] = [{
 // bottom party wall (inner face y 12990) centred above the dining table.
 export const wallArts: import('./types').WallArt[] = [{
   id: 'cornflowers', x: 1390, wallY: 12990, facing: -1,
-  width: 700, height: 1000, bottom: 950,
+  width: 700, height: 1000, bottom: 1200,
   imageUrl: '/paintings/cornflowers.webp',
 }];
 

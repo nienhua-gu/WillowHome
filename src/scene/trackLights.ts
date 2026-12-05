@@ -15,20 +15,22 @@ export function buildTrackLight(t: TrackLight, ceiling: number) {
   g.add(rail);
 
   const headLen = 110, headR = 30, drop = 90;
-  for (const { x, y } of t.headPositions) {
+  for (const head of t.headPositions) {
+    const { x, y } = head;
     const pivot = new THREE.Vector3(x * M, (ceiling - 35 - drop) * M, y * M);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(6 * M, 6 * M, drop * M, 8), black);
     stem.position.set(x * M, (ceiling - 35 - drop / 2) * M, y * M);
     g.add(stem);
 
     // Aim at the wall face straight across from the head, at the given height.
-    const aim = new THREE.Vector3((x + t.wallNormal.x * t.wallDistance) * M, t.aimHeight * M, (y + t.wallNormal.y * t.wallDistance) * M);
+    const headAim = head.aimHeight ?? t.aimHeight;
+    const aim = new THREE.Vector3((x + t.wallNormal.x * t.wallDistance) * M, headAim * M, (y + t.wallNormal.y * t.wallDistance) * M);
     const dir = aim.clone().sub(pivot).normalize();
     const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(headR * M, headR * M, headLen * M, 20), black);
-    head.quaternion.copy(turn);
-    head.position.copy(pivot).addScaledVector(dir, (headLen / 2 - 25) * M);
-    g.add(head);
+    const headMesh = new THREE.Mesh(new THREE.CylinderGeometry(headR * M, headR * M, headLen * M, 20), black);
+    headMesh.quaternion.copy(turn);
+    headMesh.position.copy(pivot).addScaledVector(dir, (headLen / 2 - 25) * M);
+    g.add(headMesh);
     const face = new THREE.Mesh(new THREE.CircleGeometry((headR - 6) * M, 20), lens);
     face.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir));
     face.position.copy(pivot).addScaledVector(dir, (headLen - 24) * M);

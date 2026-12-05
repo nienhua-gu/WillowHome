@@ -62,7 +62,7 @@ export type TrackLight = {
   id: string;
   a: Pt; // track ends on the plan, mm
   b: Pt;
-  headPositions: Pt[]; // spotlight centres along the rail, mm
+  headPositions: (Pt & { aimHeight?: number })[]; // spotlight centres along the rail, mm; aimHeight overrides the track default per head
   wallNormal: Pt; // unit vector from the track toward the lit wall
   wallDistance: number; // track to wall face, mm
   aimHeight: number; // where each beam centre hits the wall, mm above the floor
