@@ -39,7 +39,7 @@ const introCamera = (T: number): FlyCamera => (T < ACT2_AT ? shot(ACT1, T) : sho
 
 // The viewer is fixed on the summer solstice (21 June): sunrise ~05:20, sunset ~22:00 (CEST). Act 1 runs from night into morning, act 2 from afternoon into sunset.
 const introHour = (T: number) => T < ACT2_AT
-  ? 5.0 + 4.5 * Math.min(1, T / ACT2_AT)
+  ? 4.0 + 5.5 * Math.min(1, T / ACT2_AT)   // 4 am → 9:30 am across act 1
   : 12.0 + 4.0 * ease((T - ACT2_AT) / ACT2.len);
 const HOUR_DAY = 16;  // late afternoon
 const HOUR_NIGHT = 23; // deep dusk, lights on
@@ -149,7 +149,7 @@ export default function Viewer() {
         tileW={910}
         tileH={450}
         hotspots={intro ? [] : hotspots}
-        outdoorDetail="auto"
+        outdoorDetail={intro ? 'massing' : 'auto'}
       />
       <div className={`intro-title intro-title--big${title === 1 ? ' on' : ''}`}>
         <div>Diemen Zuid</div>
