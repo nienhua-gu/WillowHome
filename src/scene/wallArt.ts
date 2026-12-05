@@ -4,10 +4,10 @@ import { M } from './core';
 
 export function buildWallArt(a: WallArt) {
   const g = new THREE.Group();
-  const FT = (a.frameThickness ?? 40) * M;
+  const FT = (a.frameThickness ?? 10) * M;
   const iw = a.width * M, ih = a.height * M;
   const fw = iw + FT * 2, fh = ih + FT * 2;
-  const fd = 30 * M; // frame depth
+  const fd = 25 * M; // frame depth
   const cx = a.x * M;
   const cy = (a.bottom + a.height / 2) * M;
   // Offset from wall: painting face sits 5 mm from wall, frame 35 mm deep behind it.
