@@ -67,7 +67,7 @@ export default function Viewer() {
   const [hour, setHour] = useState(introHour(0));
   const [title, setTitle] = useState<0 | 1 | 2 | 3>(0); // 1=Diemen 2=Willow III 3=(unused)
   const [guzhai, setGuzhai] = useState(false);
-  const [timeOfDay, setTimeOfDay] = useState<'day' | 'night'>('night');
+  const [timeOfDay, setTimeOfDay] = useState<'day' | 'night'>('day');
   const [timeLabel, setTimeLabel] = useState<string | null>(null);
   const timeLabelTimer = useRef<number>(0);
 
@@ -81,8 +81,8 @@ export default function Viewer() {
       timers.forEach(clearTimeout);
       cancelAnimationFrame(raf);
       setTitle(0);
-      setHour(HOUR_NIGHT);
-      setTimeOfDay('night');
+      setHour(HOUR_DAY);
+      setTimeOfDay('day');
       // 古宅 appears immediately, then fades out after 3 s
       setGuzhai(true);
       timers.push(window.setTimeout(() => setGuzhai(false), 3000));

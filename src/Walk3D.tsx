@@ -39,7 +39,7 @@ function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const touchId = useRef<number | null>(null);
-  const BASE_R = 50; // radius of the outer ring (px)
+  const BASE_R = 65; // radius of the outer ring (px), matches .vjoy-base width/2
 
   useEffect(() => {
     const base = baseRef.current;
