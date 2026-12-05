@@ -5,7 +5,7 @@
 // 1500/1055 clear dimensions without moving the existing structural walls.
 export const SANITARY_FINISH = 15;
 export const sanitary = {
-  bathroomToilet: { id: 'bathroom-wc', wallX: 6333, y: 1450, width: 370, projection: 540, height: 400, panTop: 430, washlet: false, cisternDepth: 220, cisternWidth: 900, cisternHeight: 1200 },
+  bathroomToilet: { id: 'bathroom-wc', wallX: 6333, y: 1450, width: 378, projection: 575, height: 405, panTop: 430, washlet: true,  cisternDepth: 220, cisternWidth: 900, cisternHeight: 1200 },
   toilet: { id: 'toilet-wc', wallX: 6333, y: 5293, width: 378, projection: 575, height: 405, panTop: 430, washlet: true, cisternDepth: 220, cisternWidth: 1056, cisternHeight: 1200 },
   basin: { id: 'bathroom-basin', wallX: 6333, y: 2530, width: 840, projection: 462, top: 850, mirrorWidth: 800, mirrorHeight: 700, mirrorBottom: 1225, lightHeight: 1800, lightWidth: 800 },
   handbasin: { id: 'toilet-handbasin', x: 5035, wallY: 5821, width: 370, projection: 210, top: 900 },

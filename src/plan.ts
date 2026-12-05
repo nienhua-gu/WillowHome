@@ -306,7 +306,7 @@ export const hotspots: import('./types').Hotspot[] = [
     x: 1750, y: 1000, z: 1000,
   },
   // Bathroom and toilet fixtures (Homestudios quote 10012898, 2026-11-24).
-  { id: 'bathroom-wc', type: 'Wall-hung toilet', label: 'Duravit D-Neo Rimless', description: '45770900A1. White gloss ceramic, 370 × 540 × 400 mm, soft-close seat and lid. Hidden Durafix fixing, seat top 430 mm above the floor; cistern hidden in the false wall behind.', x: 5843, y: 1450, z: 470 },
+  { id: 'bathroom-wc', type: 'Shower toilet', label: 'Duravit SensoWash D-Neo Compact', description: 'Wall-hung shower toilet, white gloss ceramic, 378 × 575 × 405 mm, with seat and lid. Seat top 430 mm above the floor; cistern hidden in the false wall behind.', x: 5843, y: 1450, z: 470 },
   { id: 'bathroom-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 1450, z: 1080 },
   { id: 'bathroom-basin', type: 'Washbasin', label: 'Ideal Standard i.life A 84', description: '840 × 460 × 155 mm, white gloss ceramic, thin rim, one centre tap hole, overflow. Chrome push-to-open waste (Hansgrohe 50100000).', x: 6103, y: 2700, z: 855 },
   { id: 'bathroom-tap', type: 'Basin tap', label: 'Hansgrohe Logis 100 CoolStart', description: '71103000, chrome, SoftCube shape, no pop-up rod. 163 mm tall, spout outlet 93 mm high, reach 108 mm.', x: 6278, y: 2530, z: 1030 },

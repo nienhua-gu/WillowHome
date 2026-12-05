@@ -275,6 +275,7 @@ export default function App() {
 
   const selectedFurn = plan.furniture.find(f => f.id === selectedId) ?? null;
   const [showFurniture, setShowFurniture] = useState(walkPreferences.showFurniture);
+  const [outdoorDetail, setOutdoorDetail] = useState<'glb' | 'massing'>('glb');
   const [tileIdx, setTileIdx] = useState(1);
   const wallById = useMemo(() => Object.fromEntries(plan.walls.map(w => [w.id, w])), [plan.walls]);
   const walkPreferencesRef = useRef<WalkPreferences>(walkPreferences);
@@ -457,6 +458,10 @@ export default function App() {
           <label>Ceiling lights on <input type="checkbox" checked={lightsOn} onChange={e => setLightsOn(e.target.checked)} /></label>
           <div className="row tight">Doors: <button onClick={() => setAllDoors('open')}>Open all</button><button onClick={() => setAllDoors('closed')}>Close all</button><button onClick={() => setAllDoors('hidden')}>Hide all</button></div>
           <label>Show furniture <input type="checkbox" checked={showFurniture} onChange={e => setShowFurniture(e.target.checked)} /></label>
+          <label>Outdoor buildings <select value={outdoorDetail} onChange={e => setOutdoorDetail(e.target.value as 'glb' | 'massing')}>
+            <option value="glb">Detailed (GLB)</option>
+            <option value="massing">Simple massing</option>
+          </select></label>
           <label>Floor tile <select value={tileIdx} onChange={e => setTileIdx(+e.target.value)}>
             {TILE_PRESETS.map((p, i) => <option key={i} value={i}>{p.name}</option>)}
           </select></label>
@@ -598,7 +603,7 @@ export default function App() {
         })()}
       </svg>
       )}
-      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} tileUrl={TILE_PRESETS[tileIdx].src} tileW={TILE_PRESETS[tileIdx].w} tileH={TILE_PRESETS[tileIdx].h} hotspots={hotspots} />}
+      {(show3d || mode === 'neighbourhood') && <Walk3D plan={plan} eyeHeight={eyeHeight} player={player} onMove={setPlayer} flyCamera={fly} teleportSeq={teleportSeq} showFurniture={showFurniture} highQuality={highQuality} lightsOn={lightsOn} fov={fov} aoSamples={aoSamples} daylight={daylight} mode={mode} onFly={setFly} flyTo={flyTo} doorModes={doorModes} onToggleDoor={toggleDoor} tileUrl={TILE_PRESETS[tileIdx].src} tileW={TILE_PRESETS[tileIdx].w} tileH={TILE_PRESETS[tileIdx].h} hotspots={hotspots} outdoorDetail={outdoorDetail} />}
     </div>
   );
 }

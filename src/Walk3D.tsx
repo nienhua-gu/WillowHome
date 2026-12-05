@@ -23,16 +23,73 @@ export type { DoorMode } from './scene/unit';
 export type Player = { x: number; y: number; yaw: number; pitch?: number }; // plan mm, yaw/pitch radians
 export type FlyCamera = { x: number; y: number; z: number; yaw: number; pitch: number }; // plan mm, z is height
 export type ViewMode = 'room' | 'neighbourhood';
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; chrome?: boolean };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; chrome?: boolean; outdoorDetail?: 'glb' | 'massing' | 'auto' };
 
 // Shadows and point/spot lights only exist within this distance of the camera (metres).
 const SHADOW_RANGE = 50, LIGHT_RANGE = 50;
 // GLB buildings/site beyond this distance (metres) are hidden; campus radius is ~200 m.
 const GLB_CULL_DIST = 180;
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, chrome = true }: Props) {
+// Virtual joystick for touch/mobile: a draggable pad in the bottom-left corner.
+// Sets joystick.current.{fwd,strafe} in [-1,1]; the rAF tick reads those each frame.
+function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number; strafe: number }> }) {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
+  const touchId = useRef<number | null>(null);
+  const BASE_R = 50; // radius of the outer ring (px)
+
+  useEffect(() => {
+    const base = baseRef.current;
+    if (!base) return;
+    const onStart = (e: TouchEvent) => {
+      if (touchId.current !== null) return;
+      const t = e.changedTouches[0];
+      touchId.current = t.identifier;
+      e.preventDefault();
+    };
+    const onMove = (e: TouchEvent) => {
+      if (touchId.current === null) return;
+      const t = Array.from(e.changedTouches).find(x => x.identifier === touchId.current);
+      if (!t) return;
+      const r = base.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      let dx = t.clientX - cx, dy = t.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > BASE_R) { dx = dx / dist * BASE_R; dy = dy / dist * BASE_R; }
+      if (knobRef.current) { knobRef.current.style.transform = `translate(${dx}px,${dy}px)`; }
+      if (joystick.current) { joystick.current.fwd = -dy / BASE_R; joystick.current.strafe = dx / BASE_R; }
+      e.preventDefault();
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!Array.from(e.changedTouches).find(x => x.identifier === touchId.current)) return;
+      touchId.current = null;
+      if (joystick.current) { joystick.current.fwd = 0; joystick.current.strafe = 0; }
+      if (knobRef.current) knobRef.current.style.transform = 'translate(0,0)';
+    };
+    base.addEventListener('touchstart', onStart, { passive: false });
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
+    return () => {
+      base.removeEventListener('touchstart', onStart);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onEnd);
+      window.removeEventListener('touchcancel', onEnd);
+    };
+  }, [joystick]);
+
+  return (
+    <div className="vjoy-base" ref={baseRef}>
+      <div className="vjoy-knob" ref={knobRef} />
+    </div>
+  );
+}
+
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, chrome = true, outdoorDetail = 'glb' }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
+  // Virtual joystick state: fwd/strafe in [-1, 1], set by touch UI, read by tick loop.
+  const joystick = useRef({ fwd: 0, strafe: 0 });
   const gtaoRef = useRef<GTAOPass | null>(null);
   const sunDir = useRef(new THREE.Vector3(0, 1, 0));
   const lastFit = useRef(new THREE.Vector3(1e9, 0, 1e9));
@@ -40,8 +97,9 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   const envTimer = useRef(0);
   const state = useRef({ player: { ...player }, pitch: player.pitch ?? -0.45, eye: eyeHeight, fov, segs: collisionSegments(plan), onMove, doorModes, onToggleDoor, highQuality, mode,
     fly: { ...flyCamera }, onFly });
-  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; group?: THREE.Group; furniture?: THREE.Group; doors: Door[]; sun: THREE.DirectionalLight; renderer: THREE.WebGLRenderer; unitRoot: THREE.Group; massing: THREE.Group; sky: Sky; envSky: Sky; envScene: THREE.Scene; pmrem: THREE.PMREMGenerator; roomEnv: THREE.Texture; skyEnv: THREE.WebGLRenderTarget | null } | null>(null);
+  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; group?: THREE.Group; furniture?: THREE.Group; doors: Door[]; sun: THREE.DirectionalLight; renderer: THREE.WebGLRenderer; unitRoot: THREE.Group; massing: THREE.Group; massingBuildings: THREE.Group; sky: Sky; envSky: Sky; envScene: THREE.Scene; pmrem: THREE.PMREMGenerator; roomEnv: THREE.Texture; skyEnv: THREE.WebGLRenderTarget | null } | null>(null);
 
+  (state.current as { joystick?: { fwd: number; strafe: number } }).joystick = joystick.current;
   state.current.eye = eyeHeight;
   state.current.fov = fov;
   state.current.onMove = onMove;
@@ -50,7 +108,9 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   state.current.highQuality = highQuality;
   state.current.mode = mode;
   state.current.onFly = onFly;
-  (state.current as { scripted?: { current: FlyCamera | null } }).scripted = scripted;
+  (state.current as { scripted?: { current: FlyCamera | null }; outdoorDetail?: string; daylight?: Daylight }).scripted = scripted;
+  (state.current as { scripted?: { current: FlyCamera | null }; outdoorDetail?: string; daylight?: Daylight }).outdoorDetail = outdoorDetail;
+  (state.current as { scripted?: { current: FlyCamera | null }; outdoorDetail?: string; daylight?: Daylight }).daylight = daylight;
 
   useEffect(() => {
     if (flyTo) Object.assign(state.current.fly, { x: flyTo.x, y: flyTo.y });
@@ -117,10 +177,10 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
 
     const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
     const unitRoot = new THREE.Group();
-    const massing = buildSite(plan);
+    const { group: massing, massingBuildings } = buildSite(plan);
     enableShadows(massing);
     scene.add(unitRoot, massing);
-    sceneRef.current = { scene, camera, doors: [], sun, renderer, unitRoot, massing, sky, envSky, envScene, pmrem, roomEnv: envTex, skyEnv: null };
+    sceneRef.current = { scene, camera, doors: [], sun, renderer, unitRoot, massing, massingBuildings, sky, envSky, envScene, pmrem, roomEnv: envTex, skyEnv: null };
     const cleanupGlbs = loadNeighbourGlbs(massing);
     gtaoRef.current = null;
 
@@ -216,8 +276,9 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         lastScale = now;
       }
       const s = state.current, p = s.player;
-      const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-      const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      const jstick = (state.current as { joystick?: { fwd: number; strafe: number } }).joystick ?? { fwd: 0, strafe: 0 };
+      const fwd = ((keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0)) || jstick.fwd;
+      const strafe = ((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0)) || jstick.strafe;
       const script = (s as { scripted?: { current: FlyCamera | null } }).scripted?.current;
       if (s.mode === 'neighbourhood' && script) {
         Object.assign(s.fly, script);
@@ -252,15 +313,35 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         camera.rotation.set(s.pitch, p.yaw, 0);
       }
       sky.position.copy(camera.position);
-      // Every 300 ms: switch off lights beyond LIGHT_RANGE, cull distant GLB buildings, re-aim shadow area.
+      // Every frame: sync outdoor detail (GLBs vs massing) — cheap visible-flag only.
+      if (sceneRef.current) {
+        const detail = (state.current as { outdoorDetail?: string }).outdoorDetail ?? 'glb';
+        const useGlb = detail !== 'massing';
+        const prevUseGlb = (state.current as { _prevUseGlb?: boolean })._prevUseGlb;
+        if (useGlb !== prevUseGlb) {
+          (state.current as { _prevUseGlb?: boolean })._prevUseGlb = useGlb;
+          // Re-apply night lights when switching to GLB mode — materials may have been dormant.
+          if (useGlb) {
+            const { azimuth, elevation } = solarPosition((state.current as { daylight?: Daylight }).daylight ?? daylight);
+            setGlbNightLights(1 - THREE.MathUtils.smoothstep(elevation, -4, 4));
+          }
+        }
+        for (const child of sceneRef.current.massingBuildings.children) {
+          if (child.name === 'home') continue;
+          // glb-massing: hide when GLBs are active (they render on top); show when massing-only.
+          if (child.name === 'glb-massing') child.visible = !useGlb;
+        }
+        const cx = camera.position.x, cz = camera.position.z;
+        for (const a of glbAnchors) {
+          const withinRange = Math.hypot(cx - a.x, cz - a.z) < GLB_CULL_DIST;
+          // Site ground (paths, trees) is always shown when in range; buildings only in GLB mode.
+          a.group.visible = withinRange && (a.kind === 'site' || useGlb);
+        }
+      }
+      // Every 300 ms: switch off lights beyond LIGHT_RANGE, re-aim shadow area.
       if (now - lastCull > 300 && sceneRef.current) {
         lastCull = now;
         cullLights(sceneRef.current.unitRoot, camera.position, LIGHT_RANGE);
-        // Hide GLB groups whose anchor is more than GLB_CULL_DIST away; works in both room and neighbourhood mode.
-        const cx = camera.position.x, cz = camera.position.z;
-        for (const a of glbAnchors) {
-          a.group.visible = Math.hypot(cx - a.x, cz - a.z) < GLB_CULL_DIST;
-        }
         const cp = camera.position, lf = lastFit.current;
         if (Math.hypot(cp.x - lf.x, cp.z - lf.z) > 12 || Math.abs(cp.y - lf.y) > 12) {
           fitSunAround(sceneRef.current.sun, sunDir.current, cp, SHADOW_RANGE);
@@ -524,6 +605,11 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
           </div>
         );
       })}
+
+      {/* Virtual joystick — touch devices only, room mode only */}
+      {chrome && mode === 'room' && (
+        <VirtualJoystick joystick={joystick} />
+      )}
 
       {/* Active hotspot card */}
       {activeHotspot && (() => {

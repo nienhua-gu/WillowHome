@@ -90,12 +90,15 @@ export function campusBuildings(plan: Plan) {
     plaster: new THREE.MeshStandardMaterial({ color: 0xeeeae2, roughness: 0.9 }),
     slab: new THREE.MeshStandardMaterial({ color: 0xd9d3c8, roughness: 0.9 }),
   };
-  buildings.forEach((b, i) => g.add(
-    b.id === homeBuildingId ? homeBuilding(b, plan, mats)
-      : GLB_BUILDING_IDS.has(b.id) ? new THREE.Group()
+  buildings.forEach((b, i) => {
+    const child = b.id === homeBuildingId ? homeBuilding(b, plan, mats)
       : b.id === 'willow-ii' ? willowII(b, mats, i + 3)
       : b.id === 'willow-i' ? willowI(b, mats, i + 3)
-      : neighbourBuilding(b, TINTS[i % TINTS.length], i + 3, mats),
-  ));
+      : neighbourBuilding(b, TINTS[i % TINTS.length], i + 3, mats);
+    if (b.id === homeBuildingId) child.name = 'home';
+    // Tag GLB buildings so Walk3D can hide them when GLBs are loaded on top.
+    if (GLB_BUILDING_IDS.has(b.id)) child.name = 'glb-massing';
+    g.add(child);
+  });
   return g;
 }

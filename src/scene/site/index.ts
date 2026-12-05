@@ -7,8 +7,9 @@ import { campusTrees } from './trees';
 
 // Campus around the unit: ground, water, raised road embankment, buildings and trees.
 // Paths and jetty come from the site GLB (neighboursGlb loadNeighbourGlbs).
-export function buildSite(plan: Plan) {
-  const g = new THREE.Group();
-  g.add(lawnAndPaving(), canalWater(), embankment(), campusBuildings(plan), campusTrees());
-  return g;
+export function buildSite(plan: Plan): { group: THREE.Group; massingBuildings: THREE.Group } {
+  const massingBuildings = campusBuildings(plan);
+  const group = new THREE.Group();
+  group.add(lawnAndPaving(), canalWater(), embankment(), massingBuildings, campusTrees());
+  return { group, massingBuildings };
 }

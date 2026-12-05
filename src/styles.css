@@ -204,15 +204,19 @@ svg { min-width: 0; }
 .hotspot-card__link:hover { text-decoration: underline; }
 .viewer-root .walk { flex: 1; border-left: none; width: 100%; height: 100%; }
 
-/* Viewer intro: letterbox, titles and fade-through-black */
-.intro-title { position: absolute; left: 0; right: 0; z-index: 6; text-align: center; color: #fff; text-transform: uppercase; font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-weight: 300; pointer-events: none; white-space: nowrap; opacity: 0; filter: blur(8px); text-shadow: 0 2px 40px rgba(0, 0, 0, 0.55); transition: opacity 2s ease, letter-spacing 9s linear, filter 2s ease; }
-.intro-title.on { opacity: 1; filter: blur(0); }
-.intro-title--big { top: 44%; font-size: clamp(20px, 4.4vw, 96px); letter-spacing: 0.2em; padding-left: 0.2em; }
-.intro-title--big.on { letter-spacing: 0.28em; }
-.intro-title--willow { top: 40%; font-size: clamp(32px, 7.5vw, 160px); letter-spacing: 0.3em; padding-left: 0.3em; font-weight: 200; }
-.intro-title--willow.on { letter-spacing: 0.4em; }
-.intro-veil { position: absolute; inset: 0; background: #000; z-index: 7; opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
+/* Viewer intro: hard-cut titles and initial black veil */
+.intro-title { position: absolute; left: 0; right: 0; z-index: 6; text-align: center; color: #fff; text-transform: uppercase; font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-weight: 300; pointer-events: none; white-space: nowrap; opacity: 0; text-shadow: 0 2px 40px rgba(0, 0, 0, 0.55); transition: none; }
+.intro-title.on { opacity: 1; }
+.intro-title--big { top: 42%; font-size: clamp(20px, 4.4vw, 96px); letter-spacing: 0.24em; padding-left: 0.24em; }
+.intro-title--willow { top: 38%; font-size: clamp(32px, 7.5vw, 160px); letter-spacing: 0.35em; padding-left: 0.35em; font-weight: 200; }
+.intro-title__sub { font-size: 0.38em; letter-spacing: 0.32em; padding-left: 0.32em; opacity: 0.6; margin-top: 0.4em; font-weight: 300; }
+.intro-veil { position: absolute; inset: 0; background: #000; z-index: 7; opacity: 0; pointer-events: none; transition: none; }
 .intro-veil.on { opacity: 1; }
+/* 古宅 — brush calligraphy vertical, appears instantly, fades out */
+.intro-guzhai { position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 1.5s ease; }
+.intro-guzhai.on { opacity: 1; transition: none; }
+.intro-guzhai__zh { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); writing-mode: vertical-rl; text-orientation: upright; color: #fff; font-family: 'Kaiti SC', 'KaiTi', 'BiauKai', 'STKaiti', 'AR PL UKai CN', serif; font-size: clamp(72px, 12vw, 200px); font-weight: 400; letter-spacing: 0.05em; text-shadow: 0 2px 60px rgba(0, 0, 0, 0.5); }
+.intro-guzhai__nl { position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; color: rgba(255,255,255,0.6); font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-size: clamp(11px, 1.3vw, 20px); font-weight: 300; letter-spacing: 0.22em; text-transform: uppercase; text-shadow: 0 1px 20px rgba(0, 0, 0, 0.5); }
 .intro-skip { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: none; border: 1px solid rgba(255, 255, 255, 0.4); color: rgba(255, 255, 255, 0.75); padding: 4px 14px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
 .intro-skip:hover { color: #fff; border-color: #fff; }
 .viewer-time-toggle { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.85); width: 36px; height: 36px; font-size: 18px; line-height: 1; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); transition: background 0.2s, border-color 0.2s; }
@@ -220,3 +224,8 @@ svg { min-width: 0; }
 .viewer-time-label { position: absolute; right: 64px; bottom: 28px; z-index: 8; color: rgba(255,255,255,0.9); font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-weight: 300; pointer-events: none; opacity: 0; transform: translateX(6px); transition: opacity 0.5s ease, transform 0.5s ease; text-shadow: 0 1px 12px rgba(0,0,0,0.6); white-space: nowrap; }
 .viewer-time-label.on { opacity: 1; transform: translateX(0); }
 .copy-camera { width: 100%; margin: 8px 0; padding: 6px 10px; cursor: pointer; }
+
+/* Virtual joystick — only shown on touch devices */
+.vjoy-base { display: none; position: absolute; left: 28px; bottom: 28px; z-index: 10; width: 100px; height: 100px; border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.3); touch-action: none; }
+.vjoy-knob { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.55); border: 2px solid rgba(255,255,255,0.8); transform: translate(0,0); margin: -22px 0 0 -22px; pointer-events: none; transition: transform 0.05s; }
+@media (pointer: coarse) { .vjoy-base { display: block; } }
