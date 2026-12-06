@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import guzhaiSvg from './assets/guzhai.svg';
 import { onLoadProgress } from './loadProgress';
+import { LITE_LIGHTS } from './scene/core';
 import FloorPlanOverlay from './FloorPlanOverlay';
 import { localizeHotspot, STRINGS, type Lang } from './i18n';
 import { hotspots } from './plan';
@@ -45,6 +46,7 @@ const ACT2_AT = 4;  // seconds when act 2 starts
 const ACT1: Act = { from: [-46017, 80252, 22285], to: [-46017, 70252, 22285], yaw: -0.002, pitch: -0.096, len: ACT2_AT };
 const ACT2: Act = { from: [-34888, 40991, 379], to: [-31567, 40991, 379], yaw: -0.594, yaw2: -0.55, pitch: 0.24, len: 4 };
 const INTRO_END = ACT2_AT + ACT2.len; // 8 s
+const HOUR_STEP = LITE_LIGHTS ? 30 : 15; // minutes per intro clock step
 // Loading screen: shown at least LOAD_MIN s; once every asset is in and nothing new has
 // started for LOAD_SETTLE s, it fades out (LOAD_FADE s) into act 1. LOAD_MAX caps the wait.
 const LOAD_MIN = 1.2;
@@ -139,7 +141,9 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
       const tick = () => {
         const T = (performance.now() - t0) / 1000;
         script.current = introCamera(T);
-        const h = Math.round(introHour(T) * 60) / 60;
+        // Step the clock in coarse steps: every change re-renders, redraws the shadow map and may rebuild the sky
+        // environment. Per-minute steps meant ~60 updates a second and crashed phones; 15 min (30 on touch) is ~16 (8).
+        const h = Math.round(introHour(T) * 60 / HOUR_STEP) * HOUR_STEP / 60;
         setHour(prev => (prev === h ? prev : h));
         raf = requestAnimationFrame(tick);
       };

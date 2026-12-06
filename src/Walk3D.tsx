@@ -7,7 +7,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { M, enableShadows, unitElevation } from './scene/core';
+import { M, enableShadows, unitElevation, LITE_LIGHTS } from './scene/core';
 import { buildFurniture, furnitureSegments } from './scene/furniture/index';
 import { type Daylight, fitSunAround, solarPosition, sunDirection } from './scene/lighting';
 import { setNightLights } from './scene/site/facade';
@@ -102,6 +102,9 @@ function placeCard(el: HTMLDivElement | null, sx: number, sy: number) {
   el.style.left = `${left}px`;
   el.style.top = `${top}px`;
 }
+
+// Minimum gap between sky environment rebuilds while the time animates; longer on phones (GPU memory churn).
+const ENV_REBUILD_MS = LITE_LIGHTS ? 1500 : 250;
 
 export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true, fullscreenButton = true, hint }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -495,8 +498,8 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         ref.scene.environment = ref.skyEnv.texture;
       };
       clearTimeout(envTimer.current);
-      if (!ref.skyEnv || performance.now() - envBuilt.current > 250) rebuild();
-      else envTimer.current = window.setTimeout(rebuild, 250);
+      if (!ref.skyEnv || performance.now() - envBuilt.current > ENV_REBUILD_MS) rebuild();
+      else envTimer.current = window.setTimeout(rebuild, ENV_REBUILD_MS);
       ref.scene.environmentIntensity = 0.03 + 0.5 * day;
     } else {
       ref.scene.environment = ref.roomEnv;
