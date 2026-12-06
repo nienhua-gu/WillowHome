@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { building } from '../../plan';
 import { type SiteBuilding, buildings, homeBalconies, homeBuildingId } from '../../siteData';
 import type { Plan, Pt } from '../../types';
-import { insetBox, unitBounds, unitElevation, wallFrame } from '../core';
+import { insetBox, unitBounds, unitElevation, wallFrame, LITE_LIGHTS } from '../core';
 import { brickMaterial, homeBrickMaterial } from '../materials';
 import { balconies } from './balconies';
 import { BAY, PANE, type Place, climbers, facadeSlots, litRooms, windowBays, windowRhythm } from './facade';
@@ -91,8 +91,8 @@ export function campusBuildings(plan: Plan) {
     slab: new THREE.MeshStandardMaterial({ color: 0xd9d3c8, roughness: 0.9 }),
   };
   buildings.forEach((b, i) => {
-    // Buildings with a detailed GLB get no simple massing model.
-    if (b.id !== homeBuildingId && GLB_BUILDING_IDS.has(b.id)) return;
+    // Buildings with a detailed GLB get no simple massing model, except on phones, which skip the GLBs.
+    if (!LITE_LIGHTS && b.id !== homeBuildingId && GLB_BUILDING_IDS.has(b.id)) return;
     const child = b.id === homeBuildingId ? homeBuilding(b, plan, mats)
       : b.id === 'willow-ii' ? willowII(b, mats, i + 3)
       : b.id === 'willow-i' ? willowI(b, mats, i + 3)

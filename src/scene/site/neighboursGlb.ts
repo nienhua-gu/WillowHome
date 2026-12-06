@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { M } from '../core';
+import { M, LITE_LIGHTS } from '../core';
 
 const BASE = '/models/green-gallery/';
 
@@ -157,7 +157,8 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
     );
   };
 
-  for (const [siteId, glbName] of Object.entries(GLB_MAP)) {
+  // Phones keep the simple massing blocks for these buildings (see LITE_LIGHTS) and skip the GLBs entirely.
+  if (!LITE_LIGHTS) for (const [siteId, glbName] of Object.entries(GLB_MAP)) {
     load(siteId, glbName);
   }
 

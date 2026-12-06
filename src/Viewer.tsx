@@ -190,7 +190,7 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
         flyCamera={flyRef.current}
         teleportSeq={teleportSeq}
         showFurniture
-        highQuality
+        highQuality={!LITE_LIGHTS} // phones: no ambient-occlusion pass or soft shadows (GPU memory)
         lightsOn={!intro}
         fov={intro ? 80 : 85}
         aoSamples={16}

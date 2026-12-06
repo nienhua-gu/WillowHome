@@ -5,8 +5,9 @@ import type { Plan, Pt, Wall } from '../types';
 export const unitElevation = () => building.unitFloor * building.floorToFloor;
 
 export const M = 0.001; // plan mm -> three.js metres
-// Touch devices (phones, tablets) skip the decorative lamp lights: each extra light grows every shader, and phones
-// ran out of GPU resources and crashed. The lamps still glow (emissive), they just don't light the room.
+// Touch devices (phones, tablets) get a lighter scene, because the full one crashed them (out of GPU memory):
+// no decorative lamp lights (the lamps still glow, they just don't light the room), and simple massing blocks
+// instead of the detailed neighbour building GLBs.
 export const LITE_LIGHTS = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export const RADIUS = 200; // body radius for collision, mm
 
