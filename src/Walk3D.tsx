@@ -26,10 +26,13 @@ export type ViewMode = 'room' | 'neighbourhood';
 // playerScript: a ref to an in-progress room-mode camera glide. Walk3D reads it every tick;
 // set current to null when done. Avoids setState-per-frame re-renders during act 3.
 export type PlayerScript = { from: Player; to: Player; t0: number; len: number };
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; playerScript?: { current: PlayerScript | null }; chrome?: boolean; fullscreenButton?: boolean; hint?: string };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; playerScript?: { current: PlayerScript | null }; chrome?: boolean; fullscreenButton?: boolean; hint?: string; hqShadows?: boolean };
 
 // Shadows and point/spot lights only exist within this distance of the camera (metres).
 const SHADOW_RANGE = 50, LIGHT_RANGE = 50;
+// Screenshot mode (hqShadows): a bigger shadow map over a tighter area around the camera, so shadows come out sharper.
+const HQ_SHADOW_RANGE = 20, HQ_SHADOW_MAP = 8192, SHADOW_MAP = 4096;
+const shadowRange = { current: SHADOW_RANGE };
 // GLB buildings/site beyond this distance (metres) are hidden; campus radius is ~200 m.
 const GLB_CULL_DIST = 180;
 
@@ -106,7 +109,7 @@ function placeCard(el: HTMLDivElement | null, sx: number, sy: number) {
 // Minimum gap between sky environment rebuilds while the time animates; longer on phones (GPU memory churn).
 const ENV_REBUILD_MS = LITE_LIGHTS ? 1500 : 250;
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true, fullscreenButton = true, hint }: Props) {
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true, fullscreenButton = true, hint, hqShadows = false }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   // Virtual joystick state: fwd/strafe in [-1, 1], set by touch UI, read by tick loop.
@@ -358,7 +361,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         cullLights(sceneRef.current.unitRoot, camera.position, LIGHT_RANGE);
         const cp = camera.position, lf = lastFit.current;
         if (Math.hypot(cp.x - lf.x, cp.z - lf.z) > 12 || Math.abs(cp.y - lf.y) > 12) {
-          fitSunAround(sceneRef.current.sun, sunDir.current, cp, SHADOW_RANGE);
+          fitSunAround(sceneRef.current.sun, sunDir.current, cp, shadowRange.current);
           lf.copy(cp);
           renderer.shadowMap.needsUpdate = true;
         }
@@ -508,7 +511,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
 
     // One shadow map covers the whole campus in both modes, so neighbouring buildings and trees also shade the unit.
     sunDir.current = dir.clone();
-    fitSunAround(ref.sun, dir, ref.camera.position, SHADOW_RANGE);
+    fitSunAround(ref.sun, dir, ref.camera.position, shadowRange.current);
     lastFit.current.copy(ref.camera.position);
     ref.sun.intensity = 3.6 * direct;
     ref.sun.color.set(0xff9a55).lerp(new THREE.Color(0xfff1dc), THREE.MathUtils.smoothstep(elevation, 0, 25));
@@ -531,6 +534,22 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   useEffect(() => {
     if (sceneRef.current) setHorizontalFov(sceneRef.current.camera, fov);
   }, [fov]);
+
+  // Screenshot mode: sharper shadows (larger map, tighter area); back to normal when it ends.
+  useEffect(() => {
+    const ref = sceneRef.current;
+    if (!ref) return;
+    const max = ref.renderer.capabilities.maxTextureSize;
+    const size = Math.min(hqShadows ? HQ_SHADOW_MAP : SHADOW_MAP, max);
+    shadowRange.current = hqShadows ? HQ_SHADOW_RANGE : SHADOW_RANGE;
+    ref.sun.shadow.mapSize.set(size, size);
+    ref.sun.shadow.map?.dispose();
+    ref.sun.shadow.map = null; // recreated at the new size on the next render
+    ref.sun.shadow.radius = hqShadows ? 4 : (mode === 'neighbourhood' ? 2 : 3);
+    fitSunAround(ref.sun, sunDir.current, ref.camera.position, shadowRange.current);
+    lastFit.current.copy(ref.camera.position);
+    ref.renderer.shadowMap.needsUpdate = true;
+  }, [hqShadows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     gtaoRef.current?.updateGtaoMaterial({ samples: aoSamples });

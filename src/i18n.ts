@@ -44,7 +44,7 @@ export function chooseLang(lang: Lang) {
 
 const en = {
   location: 'Location',
-  diemenSub: 'South of Amsterdam',
+  diemenSub: 'Southeast of Amsterdam',
   project: 'Building / Project',
   willowSub: 'Green Gallery',
   guzhaiSub: 'Huis van Gu',
@@ -73,7 +73,7 @@ export type Strings = typeof en;
 
 const zh: Strings = {
   location: '位置',
-  diemenSub: '阿姆斯特丹南方',
+  diemenSub: '阿姆斯特丹東南方',
   project: '建案',
   willowSub: 'Green Gallery',
   guzhaiSub: 'Huis van Gu',
@@ -128,6 +128,8 @@ const HOTSPOTS_ZH: Record<string, { type: string; description: string; link?: st
   'toilet-flush': { type: '沖水面板', description: '兩段式沖水面板，白色亮面，234 × 154 × 8.5 mm，裝在假牆正面。' },
   'toilet-handbasin': { type: '洗手盆', description: '小型壁掛洗手盆，白色亮面陶瓷，龍頭孔在右。頂面離地 900 mm。下方為鍍鉻瓶型存水彎（Solar 207115）附牆面飾蓋，以及 Schell Comfort 角閥。' },
   'matin-lamp': { type: '桌燈', description: 'Inga Sempé 設計：百褶棉布燈罩，黃銅色彎折鋼線燈架。38 × 38 × 52 cm。' },
+  'sk2-shelf': { type: '壁掛書架', description: '三組 80 × 40 cm 白色金屬層板掛在牆面立柱上：寬 242 cm、高 100.5 cm。掛得較高（離地 1.0 至 2.0 m），下方可以放櫃子。', link: '在 IKEA 查看層板' },
+  'sk2-cabinets': { type: '矮櫃', description: '四個 60 × 40 × 64 cm 白色門板櫃並排落地：240 × 41.4 × 64 cm。' },
   'sk2-desk': { type: '升降桌', description: '180 × 90 cm 白色桌面，白色 T 型桌腳，電動馬達與桌面前緣下方的控制面板。圖中為坐姿高度 74 cm。' },
   'sk2-chair': { type: '辦公椅', description: '米色皮革旋轉椅，附扶手與滑輪。扶手外寬 63 cm，座高 45–56 cm，椅背高 81–96 cm。' },
   'sk3-bed': { type: '床', description: '80 × 180 cm 單人床，實心橡木床架，軟包床頭板靠走廊側牆。床面高 40 cm，床頭板高 93 cm。' },

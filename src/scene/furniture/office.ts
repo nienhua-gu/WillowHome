@@ -312,3 +312,96 @@ export function screenBar(f: Furniture) {
   if (!LITE_LIGHTS) g.add(light);
   return g;
 }
+
+// Wall-mounted shelving (IKEA metal system, white): 3 bays of 80 × 40 cm metal shelves on 4 uprights hung from a
+// top rail; 242 cm wide and 100.5 cm tall. Shelves: top and middle rows across all bays, a bottom row in the two
+// right bays only (seen from the room). Back on the wall (-y), height from the bottom of the uprights. A few books.
+export function wallShelf(f: Furniture) {
+  const { g, box } = kit();
+  g.name = 'wall-shelf';
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.45, metalness: 0.25 });
+  const hw = f.width / 2, hd = f.depth / 2, H = f.height;
+  const BAY = (f.width - 20) / 3, UP_W = 20, UP_D = 15, RAIL_H = 30, SHELF_T = 18;
+  const xs = [0, 1, 2, 3].map(i => -hw + 10 + i * BAY);
+  // Top rail and uprights against the wall.
+  box(-hw, -hd, hw, -hd + UP_D, H - RAIL_H, H, white);
+  for (const x of xs) box(x - UP_W / 2, -hd, x + UP_W / 2, -hd + UP_D, 0, H - RAIL_H, white);
+
+  // Shelf rows (top surface height) and the bays each row spans.
+  const rows: [number, number[]][] = [[H - 75, [0, 1, 2]], [H - 530, [0, 1, 2]], [H - 840, [1, 2]]];
+  const shelfAt = (bay: number, z: number) => {
+    const x0 = xs[bay] + UP_W / 2 + 2, x1 = xs[bay + 1] - UP_W / 2 - 2;
+    box(x0, -hd + UP_D, x1, hd, z - SHELF_T, z, white, 2);
+    box(x0, hd - 6, x1, hd, z - SHELF_T - 22, z, white); // folded front lip
+  };
+  for (const [z, bays] of rows) {
+    for (const b of bays) shelfAt(b, z);
+    // Brackets under the shelf at each upright the row touches.
+    const ups = new Set(bays.flatMap(b => [b, b + 1]));
+    for (const u of ups) box(xs[u] - 3, -hd + UP_D, xs[u] + 3, hd - 30, z - SHELF_T - 60, z - SHELF_T, white);
+  }
+
+  // Books: deterministic pseudo-random spines, standing in groups, plus one lying stack.
+  const colors = [0x2f4a5c, 0xb24a3a, 0xe8e1d1, 0x6b7f5e, 0x1f1f1f, 0xc9a66b, 0x8a5a7a, 0x4f6d8f, 0xd8d0c0];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const mats = colors.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+  const standing = (x0: number, z: number, n: number) => {
+    let x = x0;
+    for (let i = 0; i < n; i++) {
+      const t = 18 + rnd() * 25, h = 190 + rnd() * 90, d = 140 + rnd() * 70;
+      box(x, -hd + UP_D + 20, x + t, -hd + UP_D + 20 + d, z, z + h, mats[Math.floor(rnd() * mats.length)], 2);
+      x += t + 1;
+    }
+    return x;
+  };
+  const lying = (x0: number, z: number, n: number) => {
+    let zz = z;
+    for (let i = 0; i < n; i++) {
+      const t = 20 + rnd() * 20, w = 200 + rnd() * 60, d = 150 + rnd() * 60;
+      box(x0, -hd + UP_D + 30, x0 + w, -hd + UP_D + 30 + d, zz, zz + t, mats[Math.floor(rnd() * mats.length)], 2);
+      zz += t;
+    }
+  };
+  const [top, mid] = [rows[0][0], rows[1][0]];
+  standing(xs[0] + 40, top, 9);
+  lying(xs[1] + 60, top, 4);
+  standing(xs[2] + 380, top, 7);
+  standing(xs[0] + 300, mid, 6);
+  standing(xs[1] + 30, mid, 12);
+  lying(xs[2] + 450, mid, 3);
+  return g;
+}
+
+// Low cabinet row: f.width / 600 white units (60 × 40 × 64 cm each) side by side on the floor, one flat
+// push-open door per unit, no handles. Back on the wall (-y), doors on +y.
+export function lowCabinets(f: Furniture) {
+  const { g, box } = kit();
+  g.name = 'low-cabinets';
+  const white = new THREE.MeshStandardMaterial({ color: f.color, roughness: 0.6 });
+  const hw = f.width / 2, hd = f.depth / 2, H = f.height, DOOR = 18, GAP = 3;
+  box(-hw, -hd, hw, hd - DOOR, 0, H, white);
+  const n = Math.max(1, Math.round(f.width / 600)), w = f.width / n;
+  for (let i = 0; i < n; i++) {
+    const x0 = -hw + i * w;
+    box(x0 + GAP / 2, hd - DOOR, x0 + w - GAP / 2, hd, GAP / 2, H - GAP / 2, white, 2);
+  }
+  return g;
+}
+
+// Ceramic vase, turned from a profile: 'bottle' is tall with a narrow neck, 'round' a low wide bowl-belly.
+export function vase(f: Furniture) {
+  const g = new THREE.Group();
+  g.name = `vase-${f.vaseShape ?? 'bottle'}`;
+  const R = Math.min(f.width, f.depth) / 2, H = f.height;
+  // [radius share, height share] from foot to lip.
+  const shapes: Record<'bottle' | 'round', [number, number][]> = {
+    bottle: [[0, 0], [0.62, 0], [0.8, 0.08], [1, 0.32], [0.95, 0.55], [0.55, 0.72], [0.3, 0.82], [0.28, 0.95], [0.36, 1], [0.3, 1]],
+    round: [[0, 0], [0.55, 0], [0.85, 0.12], [1, 0.42], [0.92, 0.7], [0.62, 0.9], [0.5, 0.97], [0.56, 1], [0.48, 1]],
+  };
+  const pts = shapes[f.vaseShape ?? 'bottle'].map(([r, h]) => new THREE.Vector2(r * R * M, h * H * M));
+  const mesh = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), new THREE.MeshStandardMaterial({ color: f.color, roughness: 0.75, side: THREE.DoubleSide }));
+  mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh);
+  return g;
+}

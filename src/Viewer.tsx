@@ -46,6 +46,8 @@ const ACT2_AT = 4;  // seconds when act 2 starts
 const ACT1: Act = { from: [-46017, 80252, 22285], to: [-46017, 70252, 22285], yaw: -0.002, pitch: -0.096, len: ACT2_AT };
 const ACT2: Act = { from: [-34888, 40991, 379], to: [-31567, 40991, 379], yaw: -0.594, yaw2: -0.55, pitch: 0.24, len: 4 };
 const INTRO_END = ACT2_AT + ACT2.len; // 8 s
+// localStorage key that remembers V mode (controls hidden, sharper shadows) between visits.
+const UI_HIDDEN_KEY = 'viewer-ui-hidden';
 const HOUR_STEP = LITE_LIGHTS ? 30 : 15; // minutes per intro clock step
 // Loading screen: shown at least LOAD_MIN s; once every asset is in and nothing new has
 // started for LOAD_SETTLE s, it fades out (LOAD_FADE s) into act 1. LOAD_MAX caps the wait.
@@ -105,6 +107,22 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
   const [veil, setVeil] = useState(true); // loading screen until the campus models are in
   const [loadPct, setLoadPct] = useState(0);
   const [showPlan, setShowPlan] = useState(false);
+  // Hide all on-screen controls (for clean screenshots): V on a keyboard toggles them.
+  const [uiHidden, setUiHidden] = useState(() => {
+    try { return localStorage.getItem(UI_HIDDEN_KEY) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(UI_HIDDEN_KEY, uiHidden ? '1' : '0'); } catch { /* private mode */ }
+  }, [uiHidden]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'v' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return; // plain V only
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
+      setUiHidden(h => !h);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [hour, setHour] = useState(8.5);
   const [title, setTitle] = useState<0 | 1 | 2 | 3>(0); // 1=Diemen 2=Willow III 3=(unused)
   const [guzhai, setGuzhai] = useState(false);
@@ -181,7 +199,7 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
   });
 
   return (
-    <div className="viewer-root" style={{ position: 'fixed', inset: 0, display: 'flex', background: '#000', overflow: 'clip' }}>
+    <div className={`viewer-root${uiHidden ? ' ui-hidden' : ''}`} style={{ position: 'fixed', inset: 0, display: 'flex', background: '#000', overflow: 'clip' }}>
       <Walk3D
         plan={defaultPlan}
         eyeHeight={1600}
@@ -207,6 +225,7 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
         tileH={450}
         hotspots={intro ? [] : localHotspots}
         hint={t.walkHint}
+        hqShadows={uiHidden} // V (screenshot mode) also sharpens the shadows
       />
       {!intro && showPlan && <FloorPlanOverlay plan={defaultPlan} player={player} t={t} />}
       {!intro && (

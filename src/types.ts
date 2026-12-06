@@ -37,7 +37,7 @@ export type Fixture = {
 export type Furniture = {
   id: string;
   name: string;
-  kind: 'table' | 'sofa' | 'counter' | 'island' | 'cabinet' | 'box' | 'tall' | 'chair' | 'stool' | 'bed' | 'nightstand' | 'wardrobe' | 'shelf' | 'sideboard' | 'tvstand' | 'tv' | 'desk' | 'officeChair' | 'monitor' | 'keyboard' | 'floorLamp' | 'tableLamp' | 'screenBar';
+  kind: 'table' | 'sofa' | 'counter' | 'island' | 'cabinet' | 'box' | 'tall' | 'chair' | 'stool' | 'bed' | 'nightstand' | 'wardrobe' | 'shelf' | 'sideboard' | 'tvstand' | 'tv' | 'desk' | 'officeChair' | 'monitor' | 'keyboard' | 'floorLamp' | 'tableLamp' | 'screenBar' | 'wallShelf' | 'lowCabinets' | 'vase';
   x: number; // centre of the bounding box, mm
   y: number;
   width: number; // along local x
@@ -57,6 +57,7 @@ export type Furniture = {
   seatDepth?: number; // sofa: depth of the main seat section
   chaiseWidth?: number; // sofa: width of the chaise leg of the L
   chaiseSide?: 'left' | 'right';
+  vaseShape?: 'bottle' | 'round'; // vase: tall narrow-necked or low and round
 };
 
 // Ceiling track along a wall; spots are positioned explicitly and aimed at the wall face.

@@ -60,3 +60,37 @@ export function buildCeilingLedCove(cove: CeilingLedCove, ceiling: number) {
 
   return g;
 }
+// The same 20 × 20 mm LED profile lying on a counter top along plan x, `wallGap` mm from a wall at plan y = wallY
+// (the room on +y): its 45-degree face and the light point at the wall and up, washing the wall above the counter.
+// Indirect: the LED itself is not drawn, so from the room you only see the lit wall.
+export function buildCounterLedStrip(x0: number, x1: number, wallY: number, top: number, wallGap = 50, size = 20) {
+  const g = new THREE.Group();
+  const length = (x1 - x0) * M, s = size * M;
+  const y = (wallY + wallGap) * M; // wall-side edge of the profile
+  // Triangle in the y/z plane (z = plan y): legs on the counter and on the room side, hypotenuse facing the wall.
+  const profile = new THREE.Shape();
+  profile.moveTo(0, 0);
+  profile.lineTo(s, 0);
+  profile.lineTo(s, s);
+  profile.closePath();
+  const geo = new THREE.ExtrudeGeometry(profile, { depth: length, bevelEnabled: false });
+  geo.rotateY(Math.PI / 2); // extrude along +x
+  // Same profile finish as the ceiling strip.
+  const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd7d5ce, roughness: 0.48, metalness: 0.22 }));
+  // After rotateY: shape x → -z, so place so the profile spans plan y from `y` to `y + s`.
+  body.position.set(x0 * M, top * M, y + s);
+  g.add(body);
+
+  const dir = new THREE.Vector3(0, 1, -1).normalize(); // up and toward the wall (-plan y)
+  const cy = y + s / 2 - 0.42 * M, cz = (top + size / 2 + 0.42) * M;
+  // Indirect light: no visible glowing diffuser, only the light on the wall.
+  const light = new THREE.RectAreaLight(0xffd29a, 30 * COVE_DIMMER, length, 12 * M);
+  light.position.set((x0 * M + x1 * M) / 2, cz, cy);
+  const lengthAxis = new THREE.Vector3(1, 0, 0);
+  const normal = dir.clone().negate(); // RectAreaLight emits along local -Z
+  const widthAxis = normal.clone().cross(lengthAxis);
+  light.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lengthAxis, widthAxis, normal));
+  light.userData.ceilingLight = true;
+  g.add(light);
+  return g;
+}

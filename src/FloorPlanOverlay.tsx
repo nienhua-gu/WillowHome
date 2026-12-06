@@ -1,5 +1,6 @@
 import { localParts } from './furniture';
 import { building } from './plan';
+import { sanitaryFootprints } from './sanitary';
 import { area, centroid, OpeningShape, WallShape } from './planShapes';
 import type { Strings } from './i18n';
 import type { Plan } from './types';
@@ -49,6 +50,16 @@ export default function FloorPlanOverlay({ plan, player, t }: { plan: Plan; play
             </g>
           ))}
         </g>
+        {/* Bathroom and toilet fittings: toilets, basins, shower glass, radiator (same drawing as the editor). */}
+        <g className="floorplan-sanitary">
+          {sanitaryFootprints.map(f => (
+            <g key={f.id}>
+              <rect x={f.x - f.width / 2} y={f.y - f.depth / 2} width={f.width} height={f.depth} rx={f.kind === 'wc' ? 120 : f.kind === 'basin' ? 35 : 0} fill={f.kind === 'glass' ? '#abd3dc' : undefined} />
+              {f.kind === 'basin' && <rect x={f.x - f.width * 0.33} y={f.y - f.depth * 0.33} width={f.width * 0.66} height={f.depth * 0.66} rx={35} />}
+              {f.kind === 'wc' && <ellipse cx={f.x - 20} cy={f.y} rx={f.width * 0.3} ry={f.depth * 0.32} />}
+            </g>
+          ))}
+        </g>
         {plan.walls.map(w => <WallShape key={w.id} w={w} />)}
         {plan.openings.map(o => wallById[o.wallId] && <OpeningShape key={o.id} o={o} wall={wallById[o.wallId]} />)}
         {/* Labels last, so they sit on top of the furniture. */}
@@ -80,6 +91,7 @@ export default function FloorPlanOverlay({ plan, player, t }: { plan: Plan; play
       <dl className="floorplan-facts">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      <div className="floorplan-hint">{t.walkHint}</div>
     </div>
   );
 }

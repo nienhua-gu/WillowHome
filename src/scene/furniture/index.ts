@@ -9,7 +9,7 @@ import { diningTable } from './table';
 import { bed, nightstand, sideboard, wardrobe } from './bedroom';
 import { shelf } from './shelf';
 import { tvStand, tv } from './tvStand';
-import { floorLamp, screenBar, tableLamp, keyboard, monitor, officeChair, standingDesk } from './office';
+import { floorLamp, lowCabinets, vase, screenBar, wallShelf, tableLamp, keyboard, monitor, officeChair, standingDesk } from './office';
 
 // One builder per furniture kind; each returns the piece in its local frame (mm footprint centred on the origin,
 // back of a sofa on -y). Kinds without a builder fall back to a plain block.
@@ -36,6 +36,9 @@ const builders: Partial<Record<Furniture['kind'], (f: Furniture) => THREE.Object
   floorLamp,
   tableLamp,
   screenBar,
+  wallShelf,
+  lowCabinets,
+  vase,
 };
 
 export function buildFurniture(list: Furniture[]) {

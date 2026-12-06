@@ -1,13 +1,13 @@
 import type { Furniture } from './types';
 
-export const FURNITURE_VERSION = 21;
+export const FURNITURE_VERSION = 24;
 
 // Bedroom 1 furniture from the newer bedroom sketch only; building geometry is unchanged.
 // The requested bed footprint is 190 × 190 cm, overriding the sketch's 200 × 200 cm.
 export const bedroomFurniture: Furniture[] = [
   { id: 'bed-sk1', name: 'bed 180 × 200 cm', kind: 'bed', x: 1750, y: 1000, width: 1800, depth: 2000, height: 930, rotation: 0, color: '#f8f6f2' },
-  // Hung high enough to leave the 300 mm wall outlets behind them visible and reachable.
-  { id: 'bedside-sk1-left', name: 'bedside L', kind: 'nightstand', x: 525, y: 175, width: 400, depth: 350, height: 200, elevation: 600, rotation: 0, color: '#b99b75' },
+  // Both hung at the same height, 350 mm (the lower of the two earlier heights).
+  { id: 'bedside-sk1-left', name: 'bedside L', kind: 'nightstand', x: 525, y: 175, width: 400, depth: 350, height: 200, elevation: 350, rotation: 0, color: '#b99b75' },
   { id: 'bedside-sk1-right', name: 'bedside R', kind: 'nightstand', x: 2975, y: 175, width: 400, depth: 350, height: 200, elevation: 350, rotation: 0, color: '#b99b75' },
   // Two 100 cm PAX frames with doors: nominal overall 200 × 60 × 236 cm.
   { id: 'wardrobe-sk1', name: 'PAX wardrobe', kind: 'wardrobe', x: 4020, y: 1000, width: 2000, depth: 600, height: 2360, rotation: 90, color: '#e5e2dc' },
@@ -41,6 +41,14 @@ export const bedroom2Furniture: Furniture[] = [
   { id: 'monitor-sk2', name: 'Dell 27" monitor', kind: 'monitor', x: 150 + 900, y: SK2_SOUTH - 60 - 95, width: 612, depth: 189, height: 536, elevation: 740, rotation: 180, color: '#c9cacc' },
   { id: 'screenbar-sk2', name: 'BenQ ScreenBar', kind: 'screenBar', x: 150 + 900, y: SK2_SOUTH - 60 - 95 - 10, width: 450, depth: 90, height: 40, elevation: 740 + 536, rotation: 180, color: '#2a2b2d' },
   { id: 'keyboard-sk2', name: 'Apple Magic Keyboard (white)', kind: 'keyboard', x: 150 + 900, y: SK2_SOUTH - 430, width: 279, depth: 115, height: 11, elevation: 740, rotation: 180, color: '#f7f7f5' },
+  // Wall shelving (IKEA metal system, white, 80 × 40 cm shelves) on the north wall (face y 3300), centred,
+  // facing the room; hung high (uprights from 1.0 m to 2.0 m) to leave room for cabinets underneath.
+  { id: 'shelf-sk2', name: 'wall shelving 242 × 40 × 100.5 cm', kind: 'wallShelf', x: 1525, y: 3300 + 200, width: 2420, depth: 400, height: 1005, elevation: 1000, rotation: 0, color: '#f2f2f0' },
+  // Under the shelving: four white 60 × 40 × 64 cm cabinet units with doors, standing on the floor (240 × 41.4 × 64 cm).
+  { id: 'cabinets-sk2', name: 'low cabinets 240 × 41.4 × 64 cm', kind: 'lowCabinets', x: 1525, y: 3300 + 207, width: 2400, depth: 414, height: 640, rotation: 0, color: '#f1f0ec' },
+  // Two vases on the cabinets (top 640 mm), in front of the LED strip: a tall white bottle and a low round sage one.
+  { id: 'vase-sk2-tall', name: 'vase, tall bottle', kind: 'vase', vaseShape: 'bottle', x: 800, y: 3300 + 230, width: 160, depth: 160, height: 380, elevation: 640, rotation: 0, color: '#ece8df' },
+  { id: 'vase-sk2-round', name: 'vase, low round', kind: 'vase', vaseShape: 'round', x: 2150, y: 3300 + 230, width: 240, depth: 240, height: 220, elevation: 640, rotation: 0, color: '#9aa68c' },
   { id: 'chair-sk2', name: 'office chair (ALEFJÄLL)', kind: 'officeChair', x: 150 + 900, y: SK2_SOUTH - 900 - 280, width: 630, depth: 600, height: 960, rotation: 0, color: '#b8a88e' },
 ];
 

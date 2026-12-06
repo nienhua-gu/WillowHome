@@ -4,7 +4,7 @@ import type { Fixture, FixtureKind, Plan, Wall } from '../types';
 import { M, RADIUS, type Seg, inside, unitElevation, wallFrame } from './core';
 import { buildCo2ControllerModel, buildNetworkOutletModel, buildSocketModel, buildSwitchModel, buildThermostatModel } from './electrical';
 import { brickify, homeBrickMaterial, plasterMaterial } from './materials';
-import { buildCeilingLedCove } from './ceilingLedCove';
+import { buildCeilingLedCove, buildCounterLedStrip } from './ceilingLedCove';
 import { buildPendant } from './pendant';
 import { buildPendantRail } from './pendantRail';
 import { buildProjectionScreen } from './projectionScreen';
@@ -489,6 +489,9 @@ export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImag
   for (const a of wallArts) g.add(buildWallArt(a));
   for (const a of wallScrolls) g.add(buildWallScroll(a));
   for (const c of ceilingLedCoves) g.add(buildCeilingLedCove(c, H));
+  // Bedroom 2: a copy of the ceiling LED strip also lies on the low cabinets (top 640 mm, x 325–2725), 5 cm off the wall (face y 3300),
+  // lighting the wall and up towards the shelving.
+  g.add(buildCounterLedStrip(325, 2725, 3300, 640, 50));
   // Hallway single-spot downlights
   g.add(buildCeilingSpotFixture(4711, 3976, H, [[4711, 0, 3976]]));
   g.add(buildCeilingSpotFixture(3699, 5614, H, [[3699, 0, 5614]]));

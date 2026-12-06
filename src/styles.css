@@ -209,6 +209,7 @@ svg { min-width: 0; }
 /* Viewer floor plan: top-right toggle and a read-only plan over the 3D view */
 .viewer-topbar { position: absolute; top: 16px; right: 16px; z-index: 31; display: flex; gap: 8px; }
 .viewer-pill { padding: 8px 14px; background: rgba(0, 0, 0, 0.55); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; font: 13px 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; cursor: pointer; backdrop-filter: blur(6px); }
+.viewer-root.ui-hidden :is(.viewer-topbar, .viewer-time-toggle, .viewer-time-label, .hotspot-dot, .hotspot-card, .vjoy-base, .walk-fps, .floorplan-overlay) { display: none !important; }
 .viewer-pill:hover { background: rgba(0, 0, 0, 0.75); }
 .floorplan-overlay { position: absolute; inset: 0; z-index: 30; box-sizing: border-box; padding: 64px 24px 24px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); display: flex; flex-direction: column; gap: 16px; }
 .floorplan-overlay svg { flex: 1; min-width: 0; min-height: 0; background: none; cursor: default; }
@@ -218,8 +219,12 @@ svg { min-width: 0; }
 .floorplan-label .floorplan-label__area { fill: #666; }
 .floorplan-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 32px; margin: 0; color: #fff; font-family: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; }
 .floorplan-facts div { text-align: center; }
+/* Walking controls: only shown under the floor plan, not over the 3D view. */
+.viewer-root .walk-hint { display: none; }
+.floorplan-hint { text-align: center; color: rgba(255, 255, 255, 0.6); font: 12px 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; }
 .floorplan-facts dt { font-size: 12px; opacity: 0.6; }
 .floorplan-facts dd { margin: 2px 0 0; font-size: 16px; }
+.floorplan-sanitary { fill: #fbfbf8; stroke: #8a8f8e; stroke-width: 15; }
 .floorplan-furn rect { fill: #d9d3c6; stroke: #a39b8c; stroke-width: 15; }
 .floorplan-you circle { fill: #17f; stroke: #fff; stroke-width: 50; }
 .floorplan-you path { fill: rgba(17, 119, 255, 0.3); }
@@ -261,7 +266,7 @@ svg { min-width: 0; }
   .viewer-time-toggle { width: 24px; height: 24px; font-size: 14px; right: 16px; bottom: 16px; }
   .viewer-time-label { right: 48px; bottom: 18px; font-size: 13px; }
   /* Keyboard/mouse instructions mean nothing on a phone. */
-  .walk-hint { display: none; }
+  .walk-hint, .floorplan-hint { display: none; }
   /* Phone buttons: 24px tall. */
   .viewer-topbar { top: 16px; right: 16px; gap: 8px; }
   .viewer-pill { box-sizing: border-box; height: 24px; font-size: 13px; line-height: 1; padding: 0 10px; }
