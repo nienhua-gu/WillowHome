@@ -191,7 +191,7 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
         teleportSeq={teleportSeq}
         showFurniture
         highQuality={!LITE_LIGHTS} // phones: no ambient-occlusion pass or soft shadows (GPU memory)
-        lightsOn={!intro}
+        lightsOn={!intro && timeOfDay === 'night'} // lights on at night only
         fov={intro ? 80 : 85}
         aoSamples={16}
         daylight={todayDaylight(hour)}
