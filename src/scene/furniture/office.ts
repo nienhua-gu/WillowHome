@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Furniture } from '../../types';
-import { M } from '../core';
+import { LITE_LIGHTS, M } from '../core';
 
 // Local frame as elsewhere: mm footprint centred on the origin, the back (wall side) on -y, height up from the floor.
 function kit() {
@@ -141,6 +141,11 @@ export function keyboard(f: Furniture) {
     const y0 = -hd + (i * f.depth) / steps, y1 = -hd + ((i + 1) * f.depth) / steps;
     box(-hw, y0, hw, y1, 0, f.height - 4 - (i * (f.height - 8)) / steps, alu, 2);
   }
+  // Touch devices: one flat white key surface instead of ~80 separate key meshes (fewer draw calls).
+  if (LITE_LIGHTS) {
+    box(-hw + 8, -hd + 8, hw - 8, hd - 8, 2, f.height - 2, key, 1.5);
+    return g;
+  }
   // Six rows of keys; the bottom row has a wide space bar.
   const rows = 6, pad = 8, rowD = (f.depth - 2 * pad) / rows;
   for (let r = 0; r < rows; r++) {
@@ -223,7 +228,7 @@ export function floorLamp(f: Furniture) {
   const bulb = new THREE.PointLight(0xffc98a, 1.2 * LAMP_DIMMER, 4, 2);
   bulb.position.set(0, ((BOT + TOP) / 2) * M, 0);
   bulb.userData.ceilingLight = true;
-  g.add(bulb);
+  if (!LITE_LIGHTS) g.add(bulb);
   return g;
 }
 
@@ -274,7 +279,7 @@ export function tableLamp(f: Furniture) {
   const bulb = new THREE.PointLight(0xffc58a, 0.8 * LAMP_DIMMER, 3, 2);
   bulb.position.set(0, (H - SHADE_H - 20) * M, 0);
   bulb.userData.ceilingLight = true;
-  g.add(bulb);
+  if (!LITE_LIGHTS) g.add(bulb);
   return g;
 }
 
@@ -304,6 +309,6 @@ export function screenBar(f: Furniture) {
   light.position.set(0, (barZ - BAR_R - 1) * M, (barY + 4) * M);
   light.lookAt(0, -1, (barY + 4) * M); // straight down onto the desk
   light.userData.ceilingLight = true;
-  g.add(light);
+  if (!LITE_LIGHTS) g.add(light);
   return g;
 }

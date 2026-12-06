@@ -5,6 +5,9 @@ import type { Plan, Pt, Wall } from '../types';
 export const unitElevation = () => building.unitFloor * building.floorToFloor;
 
 export const M = 0.001; // plan mm -> three.js metres
+// Touch devices (phones, tablets) skip the decorative lamp lights: each extra light grows every shader, and phones
+// ran out of GPU resources and crashed. The lamps still glow (emissive), they just don't light the room.
+export const LITE_LIGHTS = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export const RADIUS = 200; // body radius for collision, mm
 
 export type Seg = { wall: Wall; from: number; to: number; bottom: number; top: number };

@@ -495,7 +495,7 @@ export function buildScene(plan: Plan, floorColor = 0xffffff, tileImg?: HTMLImag
   // Bedroom 1: the bathroom's spot fixture with two spots, on the ceiling above the bed's centre line: one spot washes the wall above the
   // sideboard opposite the bed (wall face y 3200), the other the wall above the headboard (wall face y 0).
   // Dimmed to 30%, the LED coves' warm white (0xffd29a) and a wide 45° beam for the bedroom.
-  g.add(buildMultiSpot(1750, 1600, H, [[1750, 1500, 0], [1750, 1400, 3200]], 0.3, 0xffd29a, 45));
+  g.add(buildMultiSpot(1750, 1600, H, [[1750, 1500, 0], [1750, 1400, 3200]], 0.3, 0xffd29a, 45, true));
   // Toilet room single-spot downlight
   g.add(buildCeilingSpotFixture(5334, 5293, H, [[5334, 0, 5293]]));
   g.add(buildSanitary(plan));

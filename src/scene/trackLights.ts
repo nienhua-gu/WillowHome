@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { TrackLight } from '../types';
-import { M } from './core';
+import { M, LITE_LIGHTS } from './core';
 
 // Ceiling-mounted track with adjustable spots, each aimed at the wall the track runs along.
 // Spots join the ceiling-light toggle via userData.ceilingLight.
@@ -112,7 +112,8 @@ export function buildCeilingSpotFixture(
 // with one Ø65 × 115 mm spot per aim, spaced 100 mm apart on the plate and each tilted to its target.
 // rx/rz: plan-mm mount centre. aims: [plan-x, height-mm, plan-y] per spot. dimmer: 1 = full brightness;
 // color: light colour (default neutral warm white); beamDeg: cone half-angle, smaller = tighter spot.
-export function buildMultiSpot(rx: number, rz: number, ceilH: number, aims: Array<[number, number, number]>, dimmer = 1, color = 0xfff8e8, beamDeg = 40): THREE.Group {
+// decorative: on touch devices (LITE_LIGHTS) only the glowing fixture is built, without real lights.
+export function buildMultiSpot(rx: number, rz: number, ceilH: number, aims: Array<[number, number, number]>, dimmer = 1, color = 0xfff8e8, beamDeg = 40, decorative = false): THREE.Group {
   const g = new THREE.Group();
   g.name = 'multi-spot';
   const black = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5, metalness: 0.35 });
@@ -150,7 +151,7 @@ export function buildMultiSpot(rx: number, rz: number, ceilH: number, aims: Arra
     spot.target.position.copy(aim);
     spot.castShadow = false;
     spot.userData.ceilingLight = true;
-    g.add(spot, spot.target);
+    if (!(decorative && LITE_LIGHTS)) g.add(spot, spot.target);
   });
   return g;
 }
