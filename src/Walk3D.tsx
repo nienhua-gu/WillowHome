@@ -26,7 +26,7 @@ export type ViewMode = 'room' | 'neighbourhood';
 // playerScript: a ref to an in-progress room-mode camera glide. Walk3D reads it every tick;
 // set current to null when done. Avoids setState-per-frame re-renders during act 3.
 export type PlayerScript = { from: Player; to: Player; t0: number; len: number };
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; playerScript?: { current: PlayerScript | null }; chrome?: boolean; outdoorDetail?: 'glb' | 'massing' | 'auto' };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; playerScript?: { current: PlayerScript | null }; chrome?: boolean };
 
 // Shadows and point/spot lights only exist within this distance of the camera (metres).
 const SHADOW_RANGE = 50, LIGHT_RANGE = 50;
@@ -88,7 +88,7 @@ function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number
   );
 }
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true, outdoorDetail = 'glb' }: Props) {
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   // Virtual joystick state: fwd/strafe in [-1, 1], set by touch UI, read by tick loop.
@@ -100,7 +100,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   const envTimer = useRef(0);
   const state = useRef({ player: { ...player }, pitch: player.pitch ?? -0.45, eye: eyeHeight, fov, segs: collisionSegments(plan), onMove, doorModes, onToggleDoor, highQuality, mode,
     fly: { ...flyCamera }, onFly });
-  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; group?: THREE.Group; furniture?: THREE.Group; doors: Door[]; sun: THREE.DirectionalLight; renderer: THREE.WebGLRenderer; unitRoot: THREE.Group; massing: THREE.Group; massingBuildings: THREE.Group; sky: Sky; envSky: Sky; envScene: THREE.Scene; pmrem: THREE.PMREMGenerator; roomEnv: THREE.Texture; skyEnv: THREE.WebGLRenderTarget | null } | null>(null);
+  const sceneRef = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; group?: THREE.Group; furniture?: THREE.Group; doors: Door[]; sun: THREE.DirectionalLight; renderer: THREE.WebGLRenderer; unitRoot: THREE.Group; massing: THREE.Group; sky: Sky; envSky: Sky; envScene: THREE.Scene; pmrem: THREE.PMREMGenerator; roomEnv: THREE.Texture; skyEnv: THREE.WebGLRenderTarget | null } | null>(null);
 
   (state.current as { joystick?: { fwd: number; strafe: number } }).joystick = joystick.current;
   (state.current as { playerScript?: { current: PlayerScript | null } }).playerScript = playerScript;
@@ -112,9 +112,8 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   state.current.highQuality = highQuality;
   state.current.mode = mode;
   state.current.onFly = onFly;
-  (state.current as { scripted?: { current: FlyCamera | null }; outdoorDetail?: string; daylight?: Daylight }).scripted = scripted;
-  (state.current as { scripted?: { current: FlyCamera | null }; outdoorDetail?: string; daylight?: Daylight }).outdoorDetail = outdoorDetail;
-  (state.current as { scripted?: { current: FlyCamera | null }; outdoorDetail?: string; daylight?: Daylight }).daylight = daylight;
+  (state.current as { scripted?: { current: FlyCamera | null }; daylight?: Daylight }).scripted = scripted;
+  (state.current as { scripted?: { current: FlyCamera | null }; daylight?: Daylight }).daylight = daylight;
 
   useEffect(() => {
     if (flyTo) Object.assign(state.current.fly, { x: flyTo.x, y: flyTo.y });
@@ -181,10 +180,10 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
 
     const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
     const unitRoot = new THREE.Group();
-    const { group: massing, massingBuildings } = buildSite(plan);
+    const { group: massing } = buildSite(plan);
     enableShadows(massing);
     scene.add(unitRoot, massing);
-    sceneRef.current = { scene, camera, doors: [], sun, renderer, unitRoot, massing, massingBuildings, sky, envSky, envScene, pmrem, roomEnv: envTex, skyEnv: null };
+    sceneRef.current = { scene, camera, doors: [], sun, renderer, unitRoot, massing, sky, envSky, envScene, pmrem, roomEnv: envTex, skyEnv: null };
     const cleanupGlbs = loadNeighbourGlbs(massing);
     gtaoRef.current = null;
 
@@ -328,29 +327,11 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         camera.rotation.set(s.pitch, p.yaw, 0);
       }
       sky.position.copy(camera.position);
-      // Every frame: sync outdoor detail (GLBs vs massing) — cheap visible-flag only.
+      // Every frame: distance-cull GLB anchors to reduce GPU load on the large campus scene.
       if (sceneRef.current) {
-        const detail = (state.current as { outdoorDetail?: string }).outdoorDetail ?? 'glb';
-        const useGlb = detail !== 'massing';
-        const prevUseGlb = (state.current as { _prevUseGlb?: boolean })._prevUseGlb;
-        if (useGlb !== prevUseGlb) {
-          (state.current as { _prevUseGlb?: boolean })._prevUseGlb = useGlb;
-          // Re-apply night lights when switching to GLB mode — materials may have been dormant.
-          if (useGlb) {
-            const { azimuth, elevation } = solarPosition((state.current as { daylight?: Daylight }).daylight ?? daylight);
-            setGlbNightLights(1 - THREE.MathUtils.smoothstep(elevation, -4, 4));
-          }
-        }
-        for (const child of sceneRef.current.massingBuildings.children) {
-          if (child.name === 'home') continue;
-          // glb-massing: hide when GLBs are active (they render on top); show when massing-only.
-          if (child.name === 'glb-massing') child.visible = !useGlb;
-        }
         const cx = camera.position.x, cz = camera.position.z;
         for (const a of glbAnchors) {
-          const withinRange = Math.hypot(cx - a.x, cz - a.z) < GLB_CULL_DIST;
-          // Site ground (paths, trees) is always shown when in range; buildings only in GLB mode.
-          a.group.visible = withinRange && (a.kind === 'site' || useGlb);
+          a.group.visible = Math.hypot(cx - a.x, cz - a.z) < GLB_CULL_DIST;
         }
       }
       // Every 300 ms: switch off lights beyond LIGHT_RANGE, re-aim shadow area.

@@ -39,8 +39,8 @@ const introCamera = (T: number): FlyCamera => (T < ACT2_AT ? shot(ACT1, T) : sho
 
 // The viewer is fixed on the summer solstice (21 June): sunrise ~05:20, sunset ~22:00 (CEST). Act 1 runs from night into morning, act 2 from afternoon into sunset.
 const introHour = (T: number) => T < ACT2_AT
-  ? 4.0 + 5.5 * Math.min(1, T / ACT2_AT)   // 4 am → 9:30 am across act 1
-  : 12.0 + 4.0 * ease((T - ACT2_AT) / ACT2.len);
+  ? 8.5   // act 1: fixed 8:30 am — bright morning, no night-lighting overhead
+  : 12.0 + 4.0 * ease((T - ACT2_AT) / ACT2.len); // act 2: noon → 4 pm
 const HOUR_DAY = 16;  // late afternoon
 const HOUR_NIGHT = 23; // deep dusk, lights on
 const ROOM_HOUR = HOUR_NIGHT;
@@ -64,7 +64,7 @@ export default function Viewer() {
   const script = useRef<FlyCamera | null>(introCamera(0));
   const [phase, setPhase] = useState<'intro' | 'room'>('intro');
   const [veil, setVeil] = useState(true); // initial black while campus loads
-  const [hour, setHour] = useState(introHour(0));
+  const [hour, setHour] = useState(8.5);
   const [title, setTitle] = useState<0 | 1 | 2 | 3>(0); // 1=Diemen 2=Willow III 3=(unused)
   const [guzhai, setGuzhai] = useState(false);
   const [timeOfDay, setTimeOfDay] = useState<'day' | 'night'>('day');
@@ -135,7 +135,7 @@ export default function Viewer() {
         teleportSeq={teleportSeq}
         showFurniture
         highQuality
-        lightsOn={intro ? false : timeOfDay === 'night'}
+        lightsOn={!intro}
         fov={intro ? 80 : 85}
         aoSamples={16}
         daylight={todayDaylight(hour)}
@@ -149,7 +149,6 @@ export default function Viewer() {
         tileW={910}
         tileH={450}
         hotspots={intro ? [] : hotspots}
-        outdoorDetail={intro ? 'massing' : 'auto'}
       />
       <div className={`intro-title intro-title--big${title === 1 ? ' on' : ''}`}>
         <div>Diemen Zuid</div>

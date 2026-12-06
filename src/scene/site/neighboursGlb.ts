@@ -112,8 +112,7 @@ function registerRoomMaterials(scene: THREE.Object3D) {
 const SITE_ANCHOR = { xMm: -131741, yMm: -11342 };
 
 // Anchor position (metres) for each loaded GLB group, for distance culling.
-// kind 'site' = ground/paths/trees (always shown); 'building' = neighbour buildings (hidden in massing mode).
-export const glbAnchors: { group: THREE.Group; x: number; z: number; kind: 'site' | 'building' }[] = [];
+export const glbAnchors: { group: THREE.Group; x: number; z: number }[] = [];
 
 export function loadNeighbourGlbs(parent: THREE.Group): () => void {
   const added: THREE.Group[] = [];
@@ -127,7 +126,7 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
     g.traverse(o => { if (o instanceof THREE.Mesh) o.receiveShadow = true; });
     parent.add(g);
     added.push(g);
-    glbAnchors.push({ group: g, x: SITE_ANCHOR.xMm * M, z: SITE_ANCHOR.yMm * M, kind: 'site' });
+    glbAnchors.push({ group: g, x: SITE_ANCHOR.xMm * M, z: SITE_ANCHOR.yMm * M });
   }, undefined, (err) => console.warn('GLB site: failed to load', err));
 
   const load = (siteId: string, glbName: string) => {
@@ -151,7 +150,7 @@ export function loadNeighbourGlbs(parent: THREE.Group): () => void {
         debugGroups.set(siteId, g);
         parent.add(g);
         added.push(g);
-        glbAnchors.push({ group: g, x: a.xMm * M, z: a.yMm * M, kind: 'building' });
+        glbAnchors.push({ group: g, x: a.xMm * M, z: a.yMm * M });
       },
       undefined,
       (err) => console.warn(`GLB ${glbName}: failed to load`, err),
