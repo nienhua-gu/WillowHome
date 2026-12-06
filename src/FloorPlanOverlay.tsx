@@ -3,7 +3,8 @@ import { building } from './plan';
 import { sanitaryFootprints } from './sanitary';
 import { area, centroid, OpeningShape, WallShape } from './planShapes';
 import type { Strings } from './i18n';
-import type { Plan } from './types';
+import { useState } from 'react';
+import type { Fixture, Plan } from './types';
 import type { Player } from './Walk3D';
 
 const MARGIN = 600; // mm around the walls and balcony
@@ -20,10 +21,18 @@ const charWidth = (text: string) => [...text].reduce((w, ch) => w + (/[\u3000-\u
 const INDOOR_AREA = 80;
 
 
+const OUTLET_KINDS = new Set(['socket', 'socketDouble', 'data']);
+
 const m2 = (a: number) => `${a.toFixed(1)} m²`;
 
 // Read-only interior floor plan, shown over the 3D view, with a marker where the visitor stands.
 export default function FloorPlanOverlay({ plan, player, t }: { plan: Plan; player: Player; t: Strings }) {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const show = (f: Fixture, x: number, y: number) => {
+    const name = f.kind === 'data' ? t.outletData : f.kind === 'socketDouble' ? t.outletDouble : t.outletSingle;
+    const code = f.label && f.label !== 'DATA' ? ` (${f.label})` : '';
+    setTip({ text: `${name}${code} · ${t.outletHeight(f.height)}`, x, y });
+  };
   const balcony = plan.rooms.find(r => r.id === BALCONY);
   const pts = [...plan.walls.flatMap(w => [w.a, w.b]), ...(balcony?.polygon ?? [])];
   const areaOf = Object.fromEntries(plan.rooms.map(r => [r.id, area(r.polygon) / 1e6]));
@@ -83,11 +92,25 @@ export default function FloorPlanOverlay({ plan, player, t }: { plan: Plan; play
             </g>
           );
         })}
+        {/* Sockets (round) and network outlets (square); hover or tap for a label. */}
+        <g className="floorplan-outlets">
+          {plan.fixtures.filter(f => OUTLET_KINDS.has(f.kind)).map(f => (
+            <g key={f.id} className={`floorplan-outlet floorplan-outlet--${f.kind === 'data' ? 'data' : 'power'}`}
+              onPointerEnter={e => show(f, e.clientX, e.clientY)} onPointerLeave={() => setTip(null)}
+              onPointerDown={e => show(f, e.clientX, e.clientY)}>
+              <circle cx={f.x} cy={f.y} r={260} fill="transparent" stroke="none" />
+              {f.kind === 'data'
+                ? <rect x={f.x - 85} y={f.y - 85} width={170} height={170} rx={20} />
+                : <circle cx={f.x} cy={f.y} r={90} />}
+            </g>
+          ))}
+        </g>
         <g className="floorplan-you" transform={`translate(${player.x} ${player.y})`}>
           <path d={`M 0 0 L ${fx * 900 - fy * 450} ${fy * 900 + fx * 450} L ${fx * 900 + fy * 450} ${fy * 900 - fx * 450} Z`} />
           <circle r={160} />
         </g>
       </svg>
+      {tip && <div className="floorplan-tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
       <dl className="floorplan-facts">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>

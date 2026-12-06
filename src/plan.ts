@@ -131,6 +131,8 @@ const raw: F[] = [
   ['s-sk1-1', 'socketDouble', 601, 182, STANDARD_OUTLET_HEIGHT, 0],
   ['s-sk1-2', 'socketDouble', 2999, 182, STANDARD_OUTLET_HEIGHT, 0],
   ['s-sk1-3', 'socketDouble', 2999, 3019, STANDARD_OUTLET_HEIGHT, 180],
+  // Single socket on the east wall behind the wardrobe, at its door-side end.
+  ['s-sk1-5', 'socket', 4140, 1800, STANDARD_OUTLET_HEIGHT, 90],
   ['s-sk1-4', 'socketDouble', 601, 3019, STANDARD_OUTLET_HEIGHT, 180],
   ['s-sk2-1', 'socketDouble', 301, 3481, STANDARD_OUTLET_HEIGHT, 0],
   ['s-sk2-2', 'socketDouble', 301, 5718, STANDARD_OUTLET_HEIGHT, 180],
@@ -142,7 +144,8 @@ const raw: F[] = [
   ['s-gang-entrance', 'socket', 3208, 3750, STANDARD_OUTLET_HEIGHT, 270],
   ['s-gang', 'socketDouble', 3331, 6784, STANDARD_OUTLET_HEIGHT, 270],
   ['s-bad', 'socketDouble', 6168, 2955, 1100, 90, 'CAP'],
-  ['s-bad-ev', 'socket', 4616, 2528, 1800, 270, 'EV'],
+  // By the towel radiator: a double socket at 30 cm.
+  ['s-bad-ev', 'socketDouble', 4616, 2528, STANDARD_OUTLET_HEIGHT, 270, 'EV'],
   ['s-berg-wtw', 'socket', 6168, 7534, 1200, 90, 'WTW'],
   ['s-berg-wd', 'socket', 6168, 7989, 1200, 90, 'WD'],
   ['s-berg-wm', 'socket', 6168, 8148, 1200, 90, 'WM'],
@@ -159,7 +162,8 @@ const raw: F[] = [
   // data / sensors / controls
   ['data-sk1', 'data', 810, 3019, STANDARD_OUTLET_HEIGHT, 180, 'DATA'],
   ['data-woon', 'data', 669, 8338, STANDARD_OUTLET_HEIGHT, 0, 'DATA'],
-  ['icvf-woon', 'data', 2969, 8675, STANDARD_OUTLET_HEIGHT, 0, 'IC/VF'],
+  // Double socket beside the living room's only network outlet.
+  ['s-woon-data', 'socketDouble', 900, 8338, STANDARD_OUTLET_HEIGHT, 0],
   ['vdd', 'data', 6099, 3974, 1500, 90, 'VDD'],
   ['th-sk1', 'thermostat', 2751, 2947, 1500, 180, 'TH'],
   ['th-sk2', 'thermostat', 2799, 3754, 1500, 90, 'TH'],

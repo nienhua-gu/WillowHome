@@ -225,6 +225,10 @@ svg { min-width: 0; }
 .floorplan-facts dt { font-size: 12px; opacity: 0.6; }
 .floorplan-facts dd { margin: 2px 0 0; font-size: 16px; }
 .floorplan-sanitary { fill: #fbfbf8; stroke: #8a8f8e; stroke-width: 15; }
+.floorplan-outlet { cursor: pointer; }
+.floorplan-outlet--power circle:last-child { fill: #f2b33d; stroke: #fff; stroke-width: 30; }
+.floorplan-outlet--data rect { fill: #3d8bf2; stroke: #fff; stroke-width: 30; }
+.floorplan-tip { position: fixed; z-index: 40; transform: translate(-50%, calc(-100% - 12px)); padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,0.96); color: #111; font: 12px 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
 .floorplan-furn rect { fill: #d9d3c6; stroke: #a39b8c; stroke-width: 15; }
 .floorplan-you circle { fill: #17f; stroke: #fff; stroke-width: 50; }
 .floorplan-you path { fill: rgba(17, 119, 255, 0.3); }

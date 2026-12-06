@@ -62,6 +62,10 @@ const en = {
   ceilingHeight: 'Ceiling height',
   floor: 'Floor',
   floorN: (n: number) => `${n}th floor`,
+  outletSingle: 'Socket',
+  outletDouble: 'Double socket',
+  outletData: 'Network outlet',
+  outletHeight: (mm: number) => `${mm / 10} cm high`,
   rooms: {
     sk1: 'Bedroom 1', sk2: 'Bedroom 2', sk3: 'Bedroom 3', bad: 'Bathroom', gang: 'Hallway', toilet: 'Toilet',
     mk: 'Meter cupboard', ik: 'Utility cupboard', kast: 'Cupboard', schacht: 'Shaft', berging: 'Storage',
@@ -91,6 +95,10 @@ const zh: Strings = {
   ceilingHeight: '天花板高度',
   floor: '樓層',
   floorN: (n: number) => `${n + 1} 樓`, // Taiwan counts the ground floor as 1 樓
+  outletSingle: '插座',
+  outletDouble: '雙孔插座',
+  outletData: '網路孔',
+  outletHeight: (mm: number) => `離地 ${mm / 10} cm`,
   rooms: {
     sk1: '臥室 1', sk2: '臥室 2', sk3: '臥室 3', bad: '浴室', gang: '走廊', toilet: '廁所',
     mk: '電力櫃', ik: '管線櫃', kast: '儲物櫃', schacht: '管道間', berging: '儲藏室',
