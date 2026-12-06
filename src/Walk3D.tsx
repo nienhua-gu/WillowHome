@@ -26,7 +26,7 @@ export type ViewMode = 'room' | 'neighbourhood';
 // playerScript: a ref to an in-progress room-mode camera glide. Walk3D reads it every tick;
 // set current to null when done. Avoids setState-per-frame re-renders during act 3.
 export type PlayerScript = { from: Player; to: Player; t0: number; len: number };
-type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; playerScript?: { current: PlayerScript | null }; chrome?: boolean };
+type Props = { plan: Plan; eyeHeight: number; player: Player; onMove: (p: Player) => void; flyCamera: FlyCamera; teleportSeq: number; showFurniture: boolean; highQuality: boolean; lightsOn: boolean; fov: number; aoSamples: number; daylight: Daylight; mode: ViewMode; onFly?: (f: FlyCamera) => void; flyTo?: { x: number; y: number; seq: number }; doorModes: Record<string, DoorMode>; onToggleDoor: (id: string) => void; tileUrl: string; tileW: number; tileH: number; hotspots?: Hotspot[]; scripted?: { current: FlyCamera | null }; playerScript?: { current: PlayerScript | null }; chrome?: boolean; fullscreenButton?: boolean; hint?: string };
 
 // Shadows and point/spot lights only exist within this distance of the camera (metres).
 const SHADOW_RANGE = 50, LIGHT_RANGE = 50;
@@ -88,7 +88,22 @@ function VirtualJoystick({ joystick }: { joystick: React.RefObject<{ fwd: number
   );
 }
 
-export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true }: Props) {
+// Puts the hotspot card above its dot (below it if there is no room), kept CARD_MARGIN px inside the view.
+const CARD_MARGIN = 12;
+const CARD_GAP = 24; // between the dot and the card
+function placeCard(el: HTMLDivElement | null, sx: number, sy: number) {
+  const view = el?.offsetParent as HTMLElement | null;
+  if (!el || !view) return;
+  const w = el.offsetWidth, h = el.offsetHeight, vw = view.clientWidth, vh = view.clientHeight;
+  const left = Math.min(Math.max(sx - w / 2, CARD_MARGIN), vw - w - CARD_MARGIN);
+  let top = sy - CARD_GAP - h;
+  if (top < CARD_MARGIN) top = sy + CARD_GAP;
+  top = Math.min(Math.max(top, CARD_MARGIN), vh - h - CARD_MARGIN);
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+}
+
+export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, teleportSeq, showFurniture, highQuality, lightsOn, fov, aoSamples, daylight, mode, onFly, flyTo, doorModes, onToggleDoor, tileUrl, tileW, tileH, hotspots = [], scripted, playerScript, chrome = true, fullscreenButton = true, hint }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLDivElement>(null);
   // Virtual joystick state: fwd/strafe in [-1, 1], set by touch UI, read by tick loop.
@@ -485,19 +500,19 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
       ref.scene.environmentIntensity = 0.03 + 0.5 * day;
     } else {
       ref.scene.environment = ref.roomEnv;
-      ref.scene.environmentIntensity = 0.03 + 0.57 * day;
+      ref.scene.environmentIntensity = 0.03 + 0.5 * day; // same as outdoors, so act 2 → 3 has no brightness jump
     }
 
     // One shadow map covers the whole campus in both modes, so neighbouring buildings and trees also shade the unit.
     sunDir.current = dir.clone();
     fitSunAround(ref.sun, dir, ref.camera.position, SHADOW_RANGE);
     lastFit.current.copy(ref.camera.position);
-    ref.sun.intensity = (out ? 3.6 : 3.2) * direct;
+    ref.sun.intensity = 3.6 * direct;
     ref.sun.color.set(0xff9a55).lerp(new THREE.Color(0xfff1dc), THREE.MathUtils.smoothstep(elevation, 0, 25));
     ref.sun.castShadow = highQuality && elevation > 0;
     ref.sun.shadow.radius = out ? 2 : 3;
     const hemi = ref.scene.getObjectByName('hemi') as THREE.HemisphereLight | undefined;
-    if (hemi) hemi.intensity = (out ? 0.25 : 0.35) * (0.08 + 0.92 * day);
+    if (hemi) hemi.intensity = 0.25 * (0.08 + 0.92 * day);
     // Lights come on in the campus windows from sunset, fully lit once it is dark.
     const nightLevel = 1 - THREE.MathUtils.smoothstep(elevation, -4, 4);
     setNightLights(nightLevel);
@@ -505,7 +520,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
     ref.sun.shadow.bias = -0.0002;
     ref.sun.shadow.normalBias = out ? 0.05 : 0.03;
     ref.renderer.shadowMap.needsUpdate = true;
-    // Exposure: 0.4 in full daylight, 1.0 at night, 2-hour transition around sunrise/sunset.
+    // Exposure: 0.2 in full daylight, 1.0 at night, 2-hour transition around sunrise/sunset.
     // At 52°N the sun travels ~15°/hr near the horizon, so 30° of elevation ≈ 2 hours.
     ref.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, 0.2, THREE.MathUtils.smoothstep(elevation, 0, 15));
   }, [mode, daylight.date, daylight.hour, highQuality]);
@@ -573,10 +588,10 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
   return (
     <div className="walk" ref={host}>
       <div className="walk-fps" ref={fpsRef} style={chrome ? undefined : { display: 'none' }} />
-      {chrome && <button className="walk-fullscreen" onClick={() => toggleFullscreen(host.current!)}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>}
-      {chrome && <div className="walk-hint">{mode === 'neighbourhood'
+      {chrome && fullscreenButton && <button className="walk-fullscreen" onClick={() => toggleFullscreen(host.current!)}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>}
+      {chrome && <div className="walk-hint">{hint ?? (mode === 'neighbourhood'
         ? 'Click here, then WASD / arrows to fly · E / Space up · Q / C down · drag to look · Shift for speed · F full screen'
-        : 'Click here, then WASD / arrows to walk · drag to look · click a door to open/close · Shift to run · F full screen · double-click the 2D map to teleport'}</div>}
+        : 'Click here, then WASD / arrows to walk · drag to look · click a door to open/close · Shift to run · F full screen · double-click the 2D map to teleport')}</div>}
       {chrome && mode === 'neighbourhood' && <GlbDebugPanel />}
 
       {/* Hotspot dots overlay */}
@@ -589,9 +604,12 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
             key={s.id}
             className={`hotspot-dot${hovered || active ? ' hotspot-dot--expanded' : ''}`}
             style={{ left: s.sx, top: s.sy }}
-            onPointerEnter={() => setHoveredId(s.id)}
-            onPointerLeave={() => setHoveredId(null)}
-            onClick={e => { e.stopPropagation(); setActiveId(active ? null : s.id); }}
+            // Hover only for a mouse; a touch tap toggles on pointerup, since touch may never fire a click.
+            onPointerEnter={e => { if (e.pointerType === 'mouse') setHoveredId(s.id); }}
+            onPointerLeave={e => { if (e.pointerType === 'mouse') setHoveredId(null); }}
+            onPointerDown={e => e.stopPropagation()}
+            onPointerUp={e => { if (e.pointerType !== 'mouse') { e.stopPropagation(); setActiveId(active ? null : s.id); } }}
+            onClick={e => { e.stopPropagation(); if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType !== 'mouse') return; setActiveId(active ? null : s.id); }}
           >
             <span className="hotspot-dot__pill">
               <span className="hotspot-dot__label">
@@ -612,7 +630,7 @@ export default function Walk3D({ plan, eyeHeight, player, onMove, flyCamera, tel
         const s = screenHotspots.find(s => s.id === activeId);
         if (!s) return null;
         return (
-          <div className="hotspot-card" style={{ left: s.sx, top: s.sy }} onClick={e => e.stopPropagation()}>
+          <div className="hotspot-card" ref={el => placeCard(el, s.sx, s.sy)} onClick={e => e.stopPropagation()}>
             <button className="hotspot-card__close" onClick={dismissActive}>✕</button>
             <div className="hotspot-card__title">{activeHotspot.label}</div>
             <div className="hotspot-card__desc">{activeHotspot.description}</div>

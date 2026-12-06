@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import guzhaiSvg from './assets/guzhai.svg';
+import { onLoadProgress } from './loadProgress';
+import FloorPlanOverlay from './FloorPlanOverlay';
+import { localizeHotspot, STRINGS, type Lang } from './i18n';
 import { hotspots } from './plan';
 import { defaultPlan } from './plan';
 import Walk3D, { type Daylight, type DoorMode, type FlyCamera, type Player, type PlayerScript } from './Walk3D';
@@ -12,10 +16,41 @@ type V3 = [number, number, number];
 // Act 1: from the raised road south of the canal, drifting north over the water toward the whole campus.
 // Act 2: gliding east along the canal, looking only at Willow III.
 type Act = { from: V3; to: V3; len: number; look?: V3; yaw?: number; yaw2?: number; pitch?: number };
+// Title padding (px) to the screen edge; fitted text grows until it reaches it.
+const PAD = 24;
+
+// Scales its text so it fills the screen width minus PAD (at most half the height).
+function FitText({ children, className }: { children: string; className: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = '100px';
+      const r = el.getBoundingClientRect();
+      const maxW = window.innerWidth - 2 * PAD;
+      const maxH = (window.innerHeight - 2 * PAD) / 2;
+      const k = Math.min(maxW / r.width, maxH / r.height);
+      el.style.fontSize = `${Math.floor(100 * k)}px`;
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+  return <div ref={ref} className={className}>{children}</div>;
+}
+
 const ACT2_AT = 4;  // seconds when act 2 starts
 const ACT1: Act = { from: [-46017, 80252, 22285], to: [-46017, 70252, 22285], yaw: -0.002, pitch: -0.096, len: ACT2_AT };
 const ACT2: Act = { from: [-34888, 40991, 379], to: [-31567, 40991, 379], yaw: -0.594, yaw2: -0.55, pitch: 0.24, len: 4 };
 const INTRO_END = ACT2_AT + ACT2.len; // 8 s
+// Loading screen: shown at least LOAD_MIN s; once every asset is in and nothing new has
+// started for LOAD_SETTLE s, it fades out (LOAD_FADE s) into act 1. LOAD_MAX caps the wait.
+const LOAD_MIN = 1.2;
+const LOAD_SETTLE = 0.5;
+const LOAD_FADE = 0.8;
+const LOAD_MAX = 30;
 
 const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
@@ -49,7 +84,9 @@ const SOLSTICE = `${new Date().getFullYear()}-06-21`;
 const todayDaylight = (hour: number): Daylight => ({ date: SOLSTICE, hour });
 
 
-export default function Viewer() {
+export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang) => void }) {
+  const t = STRINGS[lang];
+  const localHotspots = useMemo(() => hotspots.map(h => localizeHotspot(h, lang)), [lang]);
   // All doors start open; clicking a door in the 3D view opens or closes it.
   const CLOSED_BY_DEFAULT = new Set(['d-voordeur', 'd-toilet', 'd-mk', 'd-ik', 'd-berging']);
   const [doorModes, setDoorModes] = useState<Record<string, DoorMode>>(() => Object.fromEntries(
@@ -63,7 +100,9 @@ export default function Viewer() {
   const playerScriptRef = useRef<PlayerScript | null>(null);
   const script = useRef<FlyCamera | null>(introCamera(0));
   const [phase, setPhase] = useState<'intro' | 'room'>('intro');
-  const [veil, setVeil] = useState(true); // initial black while campus loads
+  const [veil, setVeil] = useState(true); // loading screen until the campus models are in
+  const [loadPct, setLoadPct] = useState(0);
+  const [showPlan, setShowPlan] = useState(false);
   const [hour, setHour] = useState(8.5);
   const [title, setTitle] = useState<0 | 1 | 2 | 3>(0); // 1=Diemen 2=Willow III 3=(unused)
   const [guzhai, setGuzhai] = useState(false);
@@ -81,6 +120,7 @@ export default function Viewer() {
       timers.forEach(clearTimeout);
       cancelAnimationFrame(raf);
       setTitle(0);
+      setVeil(false); // skip may come while still loading
       setHour(HOUR_DAY);
       setTimeOfDay('day');
       // 古宅 appears immediately, then fades out after 3 s
@@ -95,7 +135,7 @@ export default function Viewer() {
     };
     const start = () => {
       t0 = performance.now();
-      setVeil(false); // hard cut: reveal scene
+      setVeil(false); // loading screen fades out over act 1
       const tick = () => {
         const T = (performance.now() - t0) / 1000;
         script.current = introCamera(T);
@@ -108,24 +148,36 @@ export default function Viewer() {
       at(ACT2_AT, () => { setTitle(0); setTitle(2); }); // hard cut: Diemen off, Willow III on
       at(INTRO_END, finish);
     };
-    timers.push(window.setTimeout(start, 1500)); // hold black while the campus loads
+    // Start act 1 once all models and textures are loaded (and the screen has shown LOAD_MIN s).
+    const shownAt = performance.now();
+    let settle = 0, started = false;
+    const go = () => { if (started || done) return; started = true; stopProgress(); start(); };
+    const stopProgress = onLoadProgress((l, t) => {
+      setLoadPct(t ? l / t : 0);
+      clearTimeout(settle);
+      if (t > 0 && l >= t) {
+        const wait = Math.max(LOAD_SETTLE, LOAD_MIN - (performance.now() - shownAt) / 1000);
+        settle = window.setTimeout(go, wait * 1000);
+      }
+    });
+    timers.push(window.setTimeout(go, LOAD_MAX * 1000));
     const skip = () => finish();
     window.addEventListener('keydown', skip);
-    return () => { done = true; timers.forEach(clearTimeout); cancelAnimationFrame(raf); window.removeEventListener('keydown', skip); };
+    return () => { done = true; stopProgress(); clearTimeout(settle); timers.forEach(clearTimeout); cancelAnimationFrame(raf); window.removeEventListener('keydown', skip); };
   }, []);
 
   const intro = phase === 'intro';
   const toggleTime = () => setTimeOfDay(t => {
     const next = t === 'night' ? 'day' : 'night';
     setHour(next === 'day' ? HOUR_DAY : HOUR_NIGHT);
-    setTimeLabel(next === 'day' ? 'Summer · 4pm' : 'Summer · 11pm');
+    setTimeLabel(next === 'day' ? 'day' : 'night');
     clearTimeout(timeLabelTimer.current);
     timeLabelTimer.current = window.setTimeout(() => setTimeLabel(null), 2500);
     return next;
   });
 
   return (
-    <div className="viewer-root" style={{ position: 'fixed', inset: 0, display: 'flex', background: '#000', overflow: 'hidden' }}>
+    <div className="viewer-root" style={{ position: 'fixed', inset: 0, display: 'flex', background: '#000', overflow: 'clip' }}>
       <Walk3D
         plan={defaultPlan}
         eyeHeight={1600}
@@ -143,33 +195,49 @@ export default function Viewer() {
         scripted={script}
         playerScript={playerScriptRef}
         chrome={!intro}
+        fullscreenButton={false}
         doorModes={doorModes}
         onToggleDoor={toggleDoor}
         tileUrl="/floor-tile-beige.png"
         tileW={910}
         tileH={450}
-        hotspots={intro ? [] : hotspots}
+        hotspots={intro ? [] : localHotspots}
+        hint={t.walkHint}
       />
-      <div className={`intro-title intro-title--big${title === 1 ? ' on' : ''}`}>
-        <div>Diemen Zuid</div>
-        <div className="intro-title__sub">Amsterdam</div>
+      {!intro && showPlan && <FloorPlanOverlay plan={defaultPlan} player={player} t={t} />}
+      {!intro && (
+        <div className="viewer-topbar">
+          <button className="viewer-pill" onClick={() => onLang(lang === 'en' ? 'zh-TW' : 'en')}>{t.langSwitch}</button>
+          <button className="viewer-pill" onClick={() => setShowPlan(v => !v)}>{showPlan ? t.close : t.floorPlan}</button>
+        </div>
+      )}
+      <div className={`intro-title${title === 1 ? ' on' : ''}`}>
+        <div className="intro-title__label">{t.location}</div>
+        <FitText className="intro-title__main">Diemen</FitText>
+        <div className="intro-title__sub">{t.diemenSub}</div>
       </div>
-      <div className={`intro-title intro-title--willow${title === 2 ? ' on' : ''}`}>
-        <div>Willow</div>
-        <div className="intro-title__sub">Green Gallery</div>
+      <div className={`intro-title${title === 2 ? ' on' : ''}`}>
+        <div className="intro-title__label">{t.project}</div>
+        <FitText className="intro-title__main">Willow III</FitText>
+        <div className="intro-title__sub">{t.willowSub}</div>
       </div>
       <div className={`intro-guzhai${guzhai ? ' on' : ''}`}>
-        <span className="intro-guzhai__zh">古宅</span>
-        <span className="intro-guzhai__nl">Huis van Gu</span>
+        <img className="intro-guzhai__zh" src={guzhaiSvg} alt="古宅" />
+        <span className="intro-guzhai__nl">{t.guzhaiSub}</span>
       </div>
-      {intro && <button className="intro-skip" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))}>Skip</button>}
+      {intro && <button className="intro-skip" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))}>{t.skip}</button>}
       {!intro && (
-        <button className="viewer-time-toggle" onClick={toggleTime} title={timeOfDay === 'night' ? 'Switch to day' : 'Switch to night'}>
+        <button className="viewer-time-toggle" onClick={toggleTime} title={timeOfDay === 'night' ? t.switchToDay : t.switchToNight}>
           {timeOfDay === 'night' ? '☾' : '☀'}
         </button>
       )}
-      <div className={`viewer-time-label${timeLabel ? ' on' : ''}`}>{timeLabel ?? ''}</div>
-      <div className={`intro-veil${veil ? ' on' : ''}`} />
+      <div className={`viewer-time-label${timeLabel ? ' on' : ''}`}>{timeLabel ? (timeLabel === 'day' ? t.summerDay : t.summerNight) : ''}</div>
+      <div className={`intro-veil${veil ? ' on' : ''}`} style={{ transitionDuration: `${LOAD_FADE}s` }}>
+        <div className="intro-loader">
+          <img className="intro-loader__logo" src={guzhaiSvg} alt="古宅" />
+          <div className="intro-loader__bar"><div style={{ transform: `scaleX(${loadPct})` }} /></div>
+        </div>
+      </div>
     </div>
   );
 }

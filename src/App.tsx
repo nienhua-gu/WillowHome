@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Fixture, Furniture, Opening, Plan, Pt, Wall } from './types';
-import { defaultFurniture, FURNITURE_VERSION, localParts } from './furniture';
+import { bedroom2Furniture, bedroom3Furniture, defaultFurniture, matinLamp, FURNITURE_VERSION, localParts } from './furniture';
 import { building, ceilingLedCoves, defaultPlan, hotspots, pendantRails, projectionScreens, trackLights, underlay } from './plan';
 import SiteMap from './SiteMap';
+import { area, centroid, OpeningShape, WallShape } from './planShapes';
 import { sanitaryFootprints } from './sanitary';
 import Walk3D, { type Daylight, type DoorMode, type FlyCamera, type Player, type ViewMode } from './Walk3D';
 
@@ -112,9 +113,14 @@ const migrateFurniture = (list?: Furniture[]): Furniture[] => {
   const kept = list.filter(f => f.id !== 'unlabeled').map(f => {
     const d = tvs.find(t => t.id === f.id);
     if (f.id === 'kitchen-base-800') return { ...f, sink: true };
+    // Bedroom 2 and 3 pieces and the Matin lamp are still being placed: always take their current defaults.
+    const fresh = [...bedroom3Furniture, ...bedroom2Furniture, matinLamp].find(b => b.id === f.id);
+    if (fresh) return structuredClone(fresh);
     return d ? { ...d, x: f.x, y: f.y, rotation: f.rotation } : f;
   });
-  return [...kept, ...tvs.filter(d => !kept.some(k => k.id === d.id))];
+  // Pieces added to the defaults later (TV, bedrooms 2 and 3) join a saved arrangement if it lacks them.
+  const added = [...tvs, ...bedroom3Furniture, ...bedroom2Furniture, matinLamp].filter(d => !kept.some(k => k.id === d.id));
+  return [...kept, ...structuredClone(added)];
 };
 
 const loadPlan = (): Plan => {
@@ -149,8 +155,6 @@ const loadLayouts = (list: Furniture[]): Layout[] => {
   return [{ name: 'Preset 1', items: snapshot(list) }];
 };
 
-const area = (p: Pt[]) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2;
-const centroid = (p: Pt[]) => ({ x: p.reduce((s, a) => s + a.x, 0) / p.length, y: p.reduce((s, a) => s + a.y, 0) / p.length });
 const pointInPoly = (pt: Pt, poly: Pt[]) => {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -175,39 +179,6 @@ function axisDistances(pt: Pt, poly: Pt[]) {
     }
   }
   return d;
-}
-
-function WallShape({ w }: { w: Wall }) {
-  const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, len = Math.hypot(dx, dy);
-  const nx = (-dy / len) * (w.thickness / 2), ny = (dx / len) * (w.thickness / 2);
-  const pts = [[w.a.x + nx, w.a.y + ny], [w.b.x + nx, w.b.y + ny], [w.b.x - nx, w.b.y - ny], [w.a.x - nx, w.a.y - ny]];
-  return <polygon points={pts.map(p => p.join(',')).join(' ')} className={`wall wall-${w.kind}`} />;
-}
-
-function OpeningShape({ o, wall }: { o: Opening; wall: Wall }) {
-  const dx = wall.b.x - wall.a.x, dy = wall.b.y - wall.a.y, len = Math.hypot(dx, dy);
-  const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-  const s = { x: wall.a.x + ux * o.offset, y: wall.a.y + uy * o.offset };
-  const e = { x: s.x + ux * o.width, y: s.y + uy * o.width };
-  const t = wall.thickness / 2 + 2;
-  const gap = <polygon className="opening-gap" points={[[s.x + nx * t, s.y + ny * t], [e.x + nx * t, e.y + ny * t], [e.x - nx * t, e.y - ny * t], [s.x - nx * t, s.y - ny * t]].map(p => p.join(',')).join(' ')} />;
-  if (o.kind === 'window') {
-    return <g>{gap}<line className="window" x1={s.x} y1={s.y} x2={e.x} y2={e.y} /></g>;
-  }
-  const side = o.side ?? 1;
-  const leaf = o.leafWidth ?? o.width, inset = (o.width - leaf) / 2;
-  const ls = { x: s.x + ux * inset, y: s.y + uy * inset }, le = { x: e.x - ux * inset, y: e.y - uy * inset };
-  const hinge = o.swing === 'right' ? le : ls;
-  const free = o.swing === 'right' ? ls : le;
-  const leafEnd = { x: hinge.x + nx * side * leaf, y: hinge.y + ny * side * leaf };
-  const sweep = (o.swing === 'right') === (side === 1) ? 0 : 1;
-  return (
-    <g>
-      {gap}
-      <line className="door" x1={hinge.x} y1={hinge.y} x2={leafEnd.x} y2={leafEnd.y} />
-      <path className="door-arc" d={`M ${leafEnd.x} ${leafEnd.y} A ${leaf} ${leaf} 0 0 ${sweep} ${free.x} ${free.y}`} />
-    </g>
-  );
 }
 
 function FixtureIcon({ f }: { f: Fixture }) {
@@ -378,7 +349,7 @@ export default function App() {
 
   const addFurniture = (kind: Furniture['kind']) => {
     const id = `${kind}-${Date.now().toString(36)}`;
-    const base = { table: [1600, 900, 750], sofa: [2200, 1500, 720], counter: [600, 1200, 900], island: [1000, 2000, 930], cabinet: [1200, 450, 550], box: [600, 600, 600], tall: [600, 600, 2590], chair: [550, 510, 760], stool: [430, 430, 900], bed: [1900, 1900, 1000], nightstand: [400, 350, 200], wardrobe: [2000, 600, 2360], shelf: [250, 2000, 40], sideboard: [1920, 430, 860], tvstand: [2000, 460, 350], tv: [1660, 250, 954] }[kind];
+    const base = { table: [1600, 900, 750], sofa: [2200, 1500, 720], counter: [600, 1200, 900], island: [1000, 2000, 930], cabinet: [1200, 450, 550], box: [600, 600, 600], tall: [600, 600, 2590], chair: [550, 510, 760], stool: [430, 430, 900], bed: [1900, 1900, 1000], nightstand: [400, 350, 200], wardrobe: [2000, 600, 2360], shelf: [250, 2000, 40], sideboard: [1920, 430, 860], tvstand: [2000, 460, 350], tv: [1660, 250, 954], desk: [1000, 600, 740], officeChair: [630, 600, 960], monitor: [612, 189, 536], keyboard: [279, 115, 11], floorLamp: [400, 400, 700], tableLamp: [380, 380, 520], screenBar: [450, 90, 40] }[kind];
     setPlan(p => ({ ...p, furniture: [...p.furniture, { id, name: kind, kind, x: 3000, y: 10500, width: base[0], depth: base[1], height: base[2], rotation: 0, color: '#9a9a9a', ...(kind === 'nightstand' ? { elevation: 600 } : {}), ...(kind === 'sofa' ? { seatDepth: 900, chaiseWidth: 800, chaiseSide: 'left' as const } : {}) }] }));
     setSelectedId(id);
   };

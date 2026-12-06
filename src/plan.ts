@@ -229,7 +229,7 @@ export const hotspots: import('./types').Hotspot[] = [
     id: 'tv-stand',
     type: 'TV stand',
     label: 'TV stand',
-    description: 'Tylko Tone, 200 × 35 × 46 cm. Premium matt beige, three push-open flaps.',
+    description: 'Tylko Tone, 240 × 35 × 46 cm. Premium matt beige, three push-open flaps.',
     link: { text: 'View on Tylko', url: 'https://tylko.com/en-nl/furniture/tv-stand/658131,w' },
     x: 1510, y: 8426, z: 400,
   },
@@ -306,8 +306,8 @@ export const hotspots: import('./types').Hotspot[] = [
     x: 1750, y: 1000, z: 1000,
   },
   // Bathroom and toilet fixtures (Homestudios quote 10012898, 2026-11-24).
-  { id: 'bathroom-wc', type: 'Shower toilet', label: 'Duravit SensoWash D-Neo Compact', description: 'Wall-hung shower toilet, white gloss ceramic, 378 × 575 × 405 mm, with seat and lid. Seat top 430 mm above the floor; cistern hidden in the false wall behind.', x: 5843, y: 1450, z: 470 },
-  { id: 'bathroom-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 1450, z: 1080 },
+  { id: 'bathroom-wc', type: 'Toilet', label: 'Duravit D-Neo 45770900A1', description: 'Wall-hung toilet set, white gloss, 370 × 540 × 400 mm. Rimless, washdown flush, hidden Durafix fixing; removable soft-close seat and lid. Top about 43 cm above the floor. Cistern: Ideal Standard ProSys 150M (R027967) with insulation set, hidden in the false wall.', x: 5843, y: 1450, z: 470 },
+  { id: 'bathroom-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2 (R0121AC)', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 1450, z: 1080 },
   { id: 'bathroom-basin', type: 'Washbasin', label: 'Ideal Standard i.life A 84', description: '840 × 460 × 155 mm, white gloss ceramic, thin rim, one centre tap hole, overflow. Chrome push-to-open waste (Hansgrohe 50100000).', x: 6103, y: 2700, z: 855 },
   { id: 'bathroom-tap', type: 'Basin tap', label: 'Hansgrohe Logis 100 CoolStart', description: '71103000, chrome, SoftCube shape, no pop-up rod. 163 mm tall, spout outlet 93 mm high, reach 108 mm.', x: 6278, y: 2530, z: 1030 },
   { id: 'bathroom-vanity', type: 'Vanity unit', label: 'Ideal Standard 80 cm', description: 'Wall-hung, white gloss, 800 × 440 × 550 mm, two drawers.', x: 5873, y: 2530, z: 470 },
@@ -320,6 +320,14 @@ export const hotspots: import('./types').Hotspot[] = [
   { id: 'toilet-flush', type: 'Flush plate', label: 'Ideal Standard Oleas M2', description: 'Dual-flush plate, white gloss, 234 × 154 × 8.5 mm, set in the front of the false wall.', x: 6113, y: 5293, z: 1080 },
   { id: 'toilet-handbasin', type: 'Hand basin', label: 'Ideal Standard Tempo 37 × 21', description: 'Small wall-hung hand basin, white gloss ceramic, tap hole on the right. Top 900 mm above the floor. Chrome bottle trap (Solar 207115) with wall rosette and a Schell Comfort angle valve below.', x: 5070, y: 5716, z: 900 },
   { id: 'toilet-tap', type: 'Basin tap', label: 'Ideal Standard Connect Air', description: 'Cold-only pillar tap, chrome. 126 mm tall, spout reach 115 mm, outlet 85 mm above the basin.', x: 4910, y: 5781, z: 1030 },
+  { id: 'matin-lamp', type: 'Table lamp', label: 'HAY Matin 380, bright red', description: 'Designed by Inga Sempé: a pleated cotton shade on a bent steel wire frame in brass. 38 × 38 × 52 cm.', x: 490, y: 8426, z: 870 },
+  // Bedroom 2: large desk against the south wall, chair facing south.
+  { id: 'sk2-desk', type: 'Sit-stand desk', label: 'Electric sit-stand desk', description: '180 × 90 cm white top on a white T-leg frame with an electric motor and a control panel under the front edge. Shown at sitting height, 74 cm.', x: 1700, y: 5200, z: 740 },
+  { id: 'sk2-chair', type: 'Office chair', label: 'IKEA ALEFJÄLL', description: 'Swivel chair in beige leather with armrests, on castors. 63 cm wide over the arms, seat height 45–56 cm, back height 81–96 cm.', x: 1050, y: 4715, z: 1000 },
+  // Bedroom 3 (study corner): positions follow bedroom3Furniture in furniture.ts.
+  { id: 'sk3-bed', type: 'Bed', label: 'Single bed 80 × 180 cm', description: '80 × 180 cm single bed on a solid oak frame with an upholstered headboard against the hallway wall. Lying height 40 cm, headboard 93 cm.', x: 2150, y: 6394, z: 550 },
+  { id: 'sk3-lamp', type: 'Floor lamp', label: 'kimu Nigiri floor lamp', description: 'Rice-paper lantern in a black steel frame with a curved roof plate, 40 × 40 × 70 cm. Inspired by the Japanese stone lantern; gives a soft, diffuse light.', link: { text: 'View on kimu', url: 'https://www.kimushoptw.com/products/nigiri-floor-lamp' }, x: 200, y: 7896, z: 720 },
+  { id: 'sk3-desk', type: 'Sit-stand desk', label: 'Electric sit-stand desk', description: '100 × 60 cm white top on a white T-leg frame with an electric motor and a control panel under the front edge. Shown at sitting height, 74 cm.', x: 1050, y: 6450, z: 740 },
 ];
 
 // Cornflowers print (M. Möllard), 700 × 1000 mm canvas in a 40 mm black frame, hung on the

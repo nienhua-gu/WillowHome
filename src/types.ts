@@ -37,7 +37,7 @@ export type Fixture = {
 export type Furniture = {
   id: string;
   name: string;
-  kind: 'table' | 'sofa' | 'counter' | 'island' | 'cabinet' | 'box' | 'tall' | 'chair' | 'stool' | 'bed' | 'nightstand' | 'wardrobe' | 'shelf' | 'sideboard' | 'tvstand' | 'tv';
+  kind: 'table' | 'sofa' | 'counter' | 'island' | 'cabinet' | 'box' | 'tall' | 'chair' | 'stool' | 'bed' | 'nightstand' | 'wardrobe' | 'shelf' | 'sideboard' | 'tvstand' | 'tv' | 'desk' | 'officeChair' | 'monitor' | 'keyboard' | 'floorLamp' | 'tableLamp' | 'screenBar';
   x: number; // centre of the bounding box, mm
   y: number;
   width: number; // along local x

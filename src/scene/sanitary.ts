@@ -5,7 +5,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import type { Plan } from '../types';
 import { sanitary, sanitaryFootprints, SANITARY_FINISH } from '../sanitary';
 import { M, type Seg, wallFrame } from './core';
-import { buildCeilingSpotFixture } from './trackLights';
+import { buildCeilingSpotFixture, buildMultiSpot } from './trackLights';
 
 RectAreaLightUniformsLib.init();
 
@@ -463,62 +463,14 @@ function towelRadiator(r: typeof sanitary.radiator) {
 
 // Three-spot ceiling track light (black, 300×100 mm base, Ø65 spots).
 // Spot 1 → bathroom toilet, Spot 2 → opposite/west wall, Spot 3 → vanity/sink.
+// Bathroom 3-spot ceiling fixture at the l-bad point: toilet, opposite wall and vanity.
 function bathroomSpotlight(plan: Plan, root: THREE.Group) {
-  const ceilH = plan.floorHeight;
-  const rx = 5334, rz = 1600; // mount centre = l-bad ceiling point in room coords
-
-  const g = new THREE.Group();
-  g.name = 'bathroom-ceiling-spotlight';
-
-  const black = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5, metalness: 0.35 });
-  const bulbGlow = new THREE.MeshStandardMaterial({ color: 0xfff9e8, emissive: 0xfff9e8, emissiveIntensity: 2.5 });
-
-  // Base plate: 100 mm (X) × 20 mm (Y) × 300 mm (Z), flush against ceiling
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(100 * M, 20 * M, 300 * M), black);
-  plate.position.set(rx * M, (ceilH - 10) * M, rz * M);
-  g.add(plate);
-
-  // World-space aim targets [room-x, height, room-y]
-  const aims: Array<[number, number, number]> = [
+  const g = buildMultiSpot(5334, 1600, plan.floorHeight, [
     [6200,  400, 1450],  // bathroom toilet (east wall, pan height)
     [4500, 1200, 1500],  // opposite west wall (mid-height)
     [6200,  850, 2530],  // vanity sink (counter height)
-  ];
-  const offsets = [-100, 0, 100] as const; // spot Z offsets along 300 mm plate
-
-  for (let i = 0; i < 3; i++) {
-    const oz = offsets[i];
-    const collarPos = new THREE.Vector3(rx * M, (ceilH - 20) * M, (rz + oz) * M);
-    const aim      = new THREE.Vector3(aims[i][0] * M, aims[i][1] * M, aims[i][2] * M);
-    const dir      = aim.clone().sub(collarPos).normalize();
-    const quat     = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-
-    // Pivot collar (Ø70, 15 mm tall)
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(35 * M, 35 * M, 15 * M, 24), black);
-    collar.position.copy(collarPos);
-    g.add(collar);
-
-    // Spot body (Ø65, 115 mm long) tilted toward aim
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(32.5 * M, 32.5 * M, 115 * M, 24), black);
-    body.quaternion.copy(quat);
-    body.position.copy(collarPos).addScaledVector(dir, 57.5 * M);
-    g.add(body);
-
-    // Glowing aperture disc
-    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(18 * M, 18 * M, 4 * M, 24), bulbGlow);
-    bulb.quaternion.copy(quat);
-    bulb.position.copy(collarPos).addScaledVector(dir, 113 * M);
-    g.add(bulb);
-
-    // SpotLight (same pattern as trackLights.ts)
-    const spot = new THREE.SpotLight(0xfff8e8, 3.6, 6, THREE.MathUtils.degToRad(40), 0.4, 2);
-    spot.position.copy(collarPos).addScaledVector(dir, 60 * M);
-    spot.target.position.copy(aim);
-    spot.castShadow = false;
-    spot.userData.ceilingLight = true;
-    g.add(spot, spot.target);
-  }
-
+  ]);
+  g.name = 'bathroom-ceiling-spotlight';
   root.add(g);
 }
 

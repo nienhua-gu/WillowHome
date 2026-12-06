@@ -77,8 +77,9 @@ export function bed(f: Furniture) {
   box('duvet-fold', -hw + 20, duvetStart, hw - 20, duvetStart + f.depth * 0.09, puffH, puffH + 30, duvetMat, 18);
 
   // Two fluffy white pillows
-  const pw = f.width * 0.43, pd = f.depth * 0.17, pz0 = matTop + 5, pz1 = matTop + 130;
-  for (const px of [-f.width * 0.235, f.width * 0.235]) {
+  const pw = f.width < 1200 ? f.width * 0.7 : f.width * 0.43, pd = f.depth * 0.17, pz0 = matTop + 5, pz1 = matTop + 130;
+  // One pillow on a single bed.
+  for (const px of f.width < 1200 ? [0] : [-f.width * 0.235, f.width * 0.235]) {
     const py = -hd + f.depth * 0.1;
     box('pillow', px - pw / 2, py, px + pw / 2, py + pd, pz0, pz1, linen, 50);
     // Slight puff on top

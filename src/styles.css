@@ -102,6 +102,9 @@ svg { min-width: 0; }
   height: 0;
   z-index: 10;
 }
+/* Invisible 44px touch target centred on the 12px dot (the pill clips its own overflow). */
+.hotspot-dot { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.hotspot-dot::before { content: ''; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; pointer-events: auto; cursor: pointer; }
 /* A white dot that grows into a pill, the label unfolding inside it. */
 .hotspot-dot__pill {
   position: absolute;
@@ -159,12 +162,13 @@ svg { min-width: 0; }
 /* ── Hotspot card ─────────────────────────────────────────────────────────── */
 .hotspot-card {
   position: absolute;
-  transform: translate(-50%, calc(-100% - 24px));
   background: rgba(255,255,255,0.96);
   backdrop-filter: blur(12px);
   border-radius: 12px;
   padding: 16px 18px 14px;
   width: 240px;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
   box-shadow: 0 8px 32px rgba(0,0,0,0.22);
   z-index: 20;
   pointer-events: auto;
@@ -202,21 +206,44 @@ svg { min-width: 0; }
   text-decoration: none;
 }
 .hotspot-card__link:hover { text-decoration: underline; }
-.viewer-root .walk { flex: 1; border-left: none; width: 100%; height: 100%; }
+/* Viewer floor plan: top-right toggle and a read-only plan over the 3D view */
+.viewer-topbar { position: absolute; top: 16px; right: 16px; z-index: 31; display: flex; gap: 8px; }
+.viewer-pill { padding: 8px 14px; background: rgba(0, 0, 0, 0.55); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; font: 13px 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; cursor: pointer; backdrop-filter: blur(6px); }
+.viewer-pill:hover { background: rgba(0, 0, 0, 0.75); }
+.floorplan-overlay { position: absolute; inset: 0; z-index: 30; box-sizing: border-box; padding: 64px 24px 24px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); display: flex; flex-direction: column; gap: 16px; }
+.floorplan-overlay svg { flex: 1; min-width: 0; min-height: 0; background: none; cursor: default; }
+.floorplan-overlay .room { fill: #f6f3ec; }
+.floorplan-overlay .door, .floorplan-overlay .door-arc { display: none; }
+.floorplan-label text { fill: #222; font-family: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; paint-order: stroke; stroke: rgba(246, 243, 236, 0.85); stroke-width: 40; stroke-linejoin: round; }
+.floorplan-label .floorplan-label__area { fill: #666; }
+.floorplan-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 32px; margin: 0; color: #fff; font-family: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; }
+.floorplan-facts div { text-align: center; }
+.floorplan-facts dt { font-size: 12px; opacity: 0.6; }
+.floorplan-facts dd { margin: 2px 0 0; font-size: 16px; }
+.floorplan-furn rect { fill: #d9d3c6; stroke: #a39b8c; stroke-width: 15; }
+.floorplan-you circle { fill: #17f; stroke: #fff; stroke-width: 50; }
+.floorplan-you path { fill: rgba(17, 119, 255, 0.3); }
+.viewer-root .walk { overflow: clip; flex: 1; border-left: none; width: 100%; height: 100%; }
 
 /* Viewer intro: hard-cut titles and initial black veil */
-.intro-title { position: absolute; left: 0; right: 0; z-index: 6; text-align: center; color: #fff; text-transform: uppercase; font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-weight: 300; pointer-events: none; white-space: nowrap; opacity: 0; text-shadow: 0 2px 40px rgba(0, 0, 0, 0.55); transition: none; }
+.intro-title { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px; text-align: center; color: #fff; font-family: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; pointer-events: none; white-space: nowrap; opacity: 0; text-shadow: 0 2px 40px rgba(0, 0, 0, 0.55); transition: none; }
 .intro-title.on { opacity: 1; }
-.intro-title--big { top: 42%; font-size: clamp(20px, 4.4vw, 96px); letter-spacing: 0.24em; padding-left: 0.24em; }
-.intro-title--willow { top: 38%; font-size: clamp(32px, 7.5vw, 160px); letter-spacing: 0.35em; padding-left: 0.35em; font-weight: 200; }
-.intro-title__sub { font-size: 0.38em; letter-spacing: 0.32em; padding-left: 0.32em; opacity: 0.6; margin-top: 0.4em; font-weight: 300; }
-.intro-veil { position: absolute; inset: 0; background: #000; z-index: 7; opacity: 0; pointer-events: none; transition: none; }
+.intro-title__main { display: inline-block; font-weight: 400; line-height: 1.1; }
+.intro-title__label { font-size: 14px; opacity: 0.6; margin-bottom: 8px; }
+.intro-title__sub { font-size: 16px; margin-top: 8px; }
+.intro-veil { position: absolute; inset: 0; background: #000; z-index: 7; opacity: 0; pointer-events: none; transition: opacity 0.8s ease; display: flex; align-items: center; justify-content: center; }
 .intro-veil.on { opacity: 1; }
+/* Loading screen: 48px 古宅 logo over a thin progress bar */
+.intro-loader { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.intro-loader__logo { width: 48px; height: auto; display: block; }
+.intro-loader__bar { width: 120px; height: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.intro-loader__bar > div { height: 100%; background: #fff; transform-origin: left; transition: transform 0.3s ease; }
 /* 古宅 — brush calligraphy vertical, appears instantly, fades out */
-.intro-guzhai { position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 1.5s ease; }
+.intro-guzhai { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 200px 24px; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 1.5s ease; }
 .intro-guzhai.on { opacity: 1; transition: none; }
-.intro-guzhai__zh { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); writing-mode: vertical-rl; text-orientation: upright; color: #fff; font-family: 'Kaiti SC', 'KaiTi', 'BiauKai', 'STKaiti', 'AR PL UKai CN', serif; font-size: clamp(72px, 12vw, 200px); font-weight: 400; letter-spacing: 0.05em; text-shadow: 0 2px 60px rgba(0, 0, 0, 0.5); }
-.intro-guzhai__nl { position: absolute; left: 0; right: 0; bottom: 36px; text-align: center; color: rgba(255,255,255,0.6); font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-size: clamp(11px, 1.3vw, 20px); font-weight: 300; letter-spacing: 0.22em; text-transform: uppercase; text-shadow: 0 1px 20px rgba(0, 0, 0, 0.5); }
+/* 古宅 calligraphy, from Figma as SVG; with the caption 32px below it (as in Figma); together they fill the height inside 200px padding (100px on phones), 24px at the sides. */
+.intro-guzhai__zh { flex: 1 1 auto; min-height: 0; max-width: 100%; object-fit: contain; filter: drop-shadow(0 2px 30px rgba(0, 0, 0, 0.5)); }
+.intro-guzhai__nl { margin-top: 32px; text-align: center; font-family: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; color: #fff; text-shadow: 0 1px 20px rgba(0, 0, 0, 0.5); }
 .intro-skip { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: none; border: 1px solid rgba(255, 255, 255, 0.4); color: rgba(255, 255, 255, 0.75); padding: 4px 14px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
 .intro-skip:hover { color: #fff; border-color: #fff; }
 .viewer-time-toggle { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.85); width: 36px; height: 36px; font-size: 18px; line-height: 1; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); transition: background 0.2s, border-color 0.2s; }
@@ -229,6 +256,7 @@ svg { min-width: 0; }
 .vjoy-base { display: none; position: absolute; left: 24px; bottom: 40px; z-index: 10; width: clamp(140px, 28vw, 200px); height: clamp(140px, 28vw, 200px); border-radius: 50%; background: rgba(255,255,255,0.14); border: 2.5px solid rgba(255,255,255,0.35); touch-action: none; }
 .vjoy-knob { position: absolute; top: 50%; left: 50%; width: clamp(60px, 12vw, 86px); height: clamp(60px, 12vw, 86px); border-radius: 50%; background: rgba(255,255,255,0.6); border: 2px solid rgba(255,255,255,0.9); transform: translate(-50%, -50%); pointer-events: none; transition: transform 0.05s; }
 @media (pointer: coarse) {
+  .intro-guzhai { padding: 100px 24px; }
   .vjoy-base { display: block; }
   .viewer-time-toggle { width: 72px; height: 72px; font-size: 32px; right: 24px; bottom: 44px; }
   .viewer-time-label { right: 108px; bottom: 60px; font-size: 16px; }
