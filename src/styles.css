@@ -241,7 +241,7 @@ svg { min-width: 0; }
 /* 古宅 — brush calligraphy vertical, appears instantly, fades out */
 .intro-guzhai { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 200px 24px; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 1.5s ease; }
 .intro-guzhai.on { opacity: 1; transition: none; }
-/* 古宅 calligraphy, from Figma as SVG; with the caption 32px below it (as in Figma); together they fill the height inside 200px padding (150px on phones), 24px at the sides. */
+/* 古宅 calligraphy, from Figma as SVG; with the caption 32px below it (as in Figma); together they fill the height inside 200px padding, phones included, 24px at the sides. */
 .intro-guzhai__zh { flex: 1 1 auto; min-height: 0; max-width: 100%; object-fit: contain; filter: drop-shadow(0 2px 30px rgba(0, 0, 0, 0.5)); }
 .intro-guzhai__nl { margin-top: 32px; text-align: center; font-family: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; color: #fff; text-shadow: 0 1px 20px rgba(0, 0, 0, 0.5); }
 .intro-skip { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: none; border: 1px solid rgba(255, 255, 255, 0.4); color: rgba(255, 255, 255, 0.75); padding: 4px 14px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
@@ -256,7 +256,7 @@ svg { min-width: 0; }
 .vjoy-base { display: none; position: absolute; left: 24px; bottom: 40px; z-index: 10; width: clamp(140px, 28vw, 200px); height: clamp(140px, 28vw, 200px); border-radius: 50%; background: rgba(255,255,255,0.14); border: 2.5px solid rgba(255,255,255,0.35); touch-action: none; }
 .vjoy-knob { position: absolute; top: 50%; left: 50%; width: clamp(60px, 12vw, 86px); height: clamp(60px, 12vw, 86px); border-radius: 50%; background: rgba(255,255,255,0.6); border: 2px solid rgba(255,255,255,0.9); transform: translate(-50%, -50%); pointer-events: none; transition: transform 0.05s; }
 @media (pointer: coarse) {
-  .intro-guzhai { padding: 150px 24px; }
+  .intro-guzhai { padding: 200px 24px; }
   .vjoy-base { display: block; }
   .viewer-time-toggle { width: 24px; height: 24px; font-size: 14px; right: 16px; bottom: 16px; }
   .viewer-time-label { right: 48px; bottom: 18px; font-size: 13px; }
