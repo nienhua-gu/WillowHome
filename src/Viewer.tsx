@@ -127,8 +127,9 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
   const [title, setTitle] = useState<0 | 1 | 2 | 3>(0); // 1=Diemen 2=Willow III 3=(unused)
   const [guzhai, setGuzhai] = useState(false);
   const [timeOfDay, setTimeOfDay] = useState<'day' | 'night'>('day');
-  const [timeLabel, setTimeLabel] = useState<string | null>(null);
-  const timeLabelTimer = useRef<number>(0);
+  // Day/night button: expands into a pill with the time label on hover (mouse) or on a first tap (touch).
+  const [timeOpen, setTimeOpen] = useState(false);
+  const timeCloseTimer = useRef<number>(0);
 
   useEffect(() => {
     const timers: number[] = [];
@@ -192,9 +193,6 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
   const toggleTime = () => setTimeOfDay(t => {
     const next = t === 'night' ? 'day' : 'night';
     setHour(next === 'day' ? HOUR_DAY : HOUR_NIGHT);
-    setTimeLabel(next === 'day' ? 'day' : 'night');
-    clearTimeout(timeLabelTimer.current);
-    timeLabelTimer.current = window.setTimeout(() => setTimeLabel(null), 2500);
     return next;
   });
 
@@ -250,11 +248,23 @@ export default function Viewer({ lang, onLang }: { lang: Lang; onLang: (l: Lang)
       </div>
       {intro && <button className="intro-skip" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))}>{t.skip}</button>}
       {!intro && (
-        <button className="viewer-time-toggle" onClick={toggleTime} title={timeOfDay === 'night' ? t.switchToDay : t.switchToNight}>
-          {timeOfDay === 'night' ? '☾' : '☀'}
+        <button
+          className={`viewer-time-toggle${timeOpen ? ' open' : ''}`}
+          title={timeOfDay === 'night' ? t.switchToDay : t.switchToNight}
+          onPointerEnter={e => { if (e.pointerType === 'mouse') setTimeOpen(true); }}
+          onPointerLeave={e => { if (e.pointerType === 'mouse') setTimeOpen(false); }}
+          onPointerUp={e => {
+            if (e.pointerType === 'mouse') { toggleTime(); return; }
+            // Touch: the first tap only opens the label; a tap on the open pill switches day/night.
+            if (timeOpen) toggleTime(); else setTimeOpen(true);
+            clearTimeout(timeCloseTimer.current);
+            timeCloseTimer.current = window.setTimeout(() => setTimeOpen(false), 3000);
+          }}
+        >
+          <span className="viewer-time-toggle__label">{timeOfDay === 'night' ? t.summerNight : t.summerDay}</span>
+          <span className="viewer-time-toggle__icon">{timeOfDay === 'night' ? '☾' : '☀'}</span>
         </button>
       )}
-      <div className={`viewer-time-label${timeLabel ? ' on' : ''}`}>{timeLabel ? (timeLabel === 'day' ? t.summerDay : t.summerNight) : ''}</div>
       <div className={`intro-veil${veil ? ' on' : ''}`} style={{ transitionDuration: `${LOAD_FADE}s` }}>
         <div className="intro-loader">
           <img className="intro-loader__logo" src={guzhaiSvg} alt="古宅" />

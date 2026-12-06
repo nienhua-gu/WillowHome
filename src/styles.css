@@ -209,7 +209,7 @@ svg { min-width: 0; }
 /* Viewer floor plan: top-right toggle and a read-only plan over the 3D view */
 .viewer-topbar { position: absolute; top: 16px; right: 16px; z-index: 31; display: flex; gap: 8px; }
 .viewer-pill { padding: 8px 14px; background: rgba(0, 0, 0, 0.55); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; font: 13px 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; cursor: pointer; backdrop-filter: blur(6px); }
-.viewer-root.ui-hidden :is(.viewer-topbar, .viewer-time-toggle, .viewer-time-label, .hotspot-dot, .hotspot-card, .vjoy-base, .walk-fps, .floorplan-overlay) { display: none !important; }
+.viewer-root.ui-hidden :is(.viewer-topbar, .viewer-time-toggle, .hotspot-dot, .hotspot-card, .vjoy-base, .walk-fps, .floorplan-overlay) { display: none !important; }
 .viewer-pill:hover { background: rgba(0, 0, 0, 0.75); }
 .floorplan-overlay { position: absolute; inset: 0; z-index: 30; box-sizing: border-box; padding: 64px 24px 24px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); display: flex; flex-direction: column; gap: 16px; }
 .floorplan-overlay svg { flex: 1; min-width: 0; min-height: 0; background: none; cursor: default; }
@@ -251,10 +251,11 @@ svg { min-width: 0; }
 .intro-guzhai__nl { margin-top: 32px; text-align: center; font-family: 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; color: #fff; text-shadow: 0 1px 20px rgba(0, 0, 0, 0.5); }
 .intro-skip { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: none; border: 1px solid rgba(255, 255, 255, 0.4); color: rgba(255, 255, 255, 0.75); padding: 4px 14px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
 .intro-skip:hover { color: #fff; border-color: #fff; }
-.viewer-time-toggle { position: absolute; right: 20px; bottom: 20px; z-index: 8; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.85); width: 36px; height: 36px; font-size: 18px; line-height: 1; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); transition: background 0.2s, border-color 0.2s; }
-.viewer-time-toggle:hover { background: rgba(0,0,0,0.55); border-color: rgba(255,255,255,0.7); }
-.viewer-time-label { position: absolute; right: 64px; bottom: 28px; z-index: 8; color: rgba(255,255,255,0.9); font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; font-family: 'Didot', 'Bodoni 72', 'Playfair Display', 'Times New Roman', serif; font-weight: 300; pointer-events: none; opacity: 0; transform: translateX(6px); transition: opacity 0.5s ease, transform 0.5s ease; text-shadow: 0 1px 12px rgba(0,0,0,0.6); white-space: nowrap; }
-.viewer-time-label.on { opacity: 1; transform: translateX(0); }
+.viewer-time-toggle { position: absolute; right: 20px; bottom: 20px; z-index: 8; box-sizing: border-box; height: 36px; max-width: 36px; padding: 0; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.9); border-radius: 999px; cursor: pointer; backdrop-filter: blur(6px); transition: max-width 0.45s cubic-bezier(.22,.8,.24,1), background 0.2s, border-color 0.2s; }
+.viewer-time-toggle.open { max-width: 260px; background: rgba(0,0,0,0.55); border-color: rgba(255,255,255,0.7); }
+.viewer-time-toggle__icon { flex: 0 0 34px; text-align: center; font-size: 18px; line-height: 1; }
+.viewer-time-toggle__label { padding-left: 14px; font: 13px 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; opacity: 0; transition: opacity 0.3s; }
+.viewer-time-toggle.open .viewer-time-toggle__label { opacity: 1; transition-delay: 0.15s; }
 .copy-camera { width: 100%; margin: 8px 0; padding: 6px 10px; cursor: pointer; }
 
 /* Virtual joystick — only shown on touch devices */
@@ -263,8 +264,9 @@ svg { min-width: 0; }
 @media (pointer: coarse) {
   .intro-guzhai { padding: 200px 24px; }
   .vjoy-base { display: block; }
-  .viewer-time-toggle { width: 24px; height: 24px; font-size: 14px; right: 16px; bottom: 16px; }
-  .viewer-time-label { right: 48px; bottom: 18px; font-size: 13px; }
+  .viewer-time-toggle { height: 24px; max-width: 24px; right: 16px; bottom: 16px; }
+  .viewer-time-toggle__icon { flex-basis: 22px; font-size: 14px; }
+  .viewer-time-toggle__label { padding-left: 10px; font-size: 12px; }
   /* Keyboard/mouse instructions mean nothing on a phone. */
   .walk-hint, .floorplan-hint { display: none; }
   /* Phone buttons: 24px tall. */
